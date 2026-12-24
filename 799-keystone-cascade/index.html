@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Keystone Cascade</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070b14;
+      --panel-bg: rgba(11, 18, 34, 0.86);
+      --panel-border: rgba(100, 155, 255, 0.24);
+      --text-main: #edf4ff;
+      --text-dim: #9bb0d1;
+      --emerald: #2ee6a6;
+      --gold: #ffd166;
+      --cyan: #4cc9f0;
+      --violet: #c77dff;
+      --crimson: #ff3b6b;
+      --amber: #ff9f1c;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Top HUD Bar */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-bio {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 220px;
+    }
+
+    .biome-tag {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .biome-level {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .biome-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 125px;
+    }
+
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      color: var(--text-dim);
+      gap: 8px;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .stat-value.warn { color: var(--amber); }
+    .stat-value.danger { color: var(--crimson); }
+
+    .meter-track {
+      position: relative;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 80%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #16c98d, #2ee6a6);
+      transition: width 0.15s ease-out, background 0.25s ease;
+    }
+
+    .meter-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 35%;
+      width: 2px;
+      background: var(--crimson);
+      box-shadow: 0 0 6px var(--crimson);
+    }
+
+    /* Center Stability & Event Banner */
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex: 0 1 280px;
+    }
+
+    .stability-pill {
+      width: 100%;
+      min-width: 190px;
+    }
+
+    .stability-fill {
+      background: linear-gradient(90deg, #4cc9f0, #c77dff);
+    }
+
+    #event-banner {
+      pointer-events: none;
+      padding: 6px 14px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 159, 28, 0.65);
+      color: #ffe3b3;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      text-align: center;
+      max-width: 340px;
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #event-banner.danger {
+      border-color: rgba(255, 59, 107, 0.85);
+      color: #ffd1dc;
+      background: rgba(45, 10, 22, 0.92);
+    }
+
+    #event-banner.good {
+      border-color: rgba(46, 230, 166, 0.8);
+      color: #c8ffea;
+      background: rgba(8, 36, 30, 0.92);
+    }
+
+    /* Right Controls */
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      appearance: none;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      border-radius: 10px;
+      min-width: 38px;
+      height: 38px;
+      padding: 0 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(30, 48, 86, 0.92);
+      border-color: rgba(120, 185, 255, 0.55);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.active {
+      background: rgba(76, 201, 240, 0.22);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(76, 201, 240, 0.35);
+    }
+
+    /* Bottom Dock & Inspector */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .tool-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+
+    .rp-gauge {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 92px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .rp-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+    }
+
+    .rp-val {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gold);
+      line-height: 1.1;
+    }
+
+    .rp-track {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .rp-fill {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #ff9f1c, #ffd166);
+    }
+
+    .tool-buttons {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn {
+      pointer-events: auto;
+      appearance: none;
+      background: rgba(19, 30, 56, 0.85);
+      border: 1px solid rgba(120, 165, 255, 0.25);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      padding: 7px 11px;
+      min-height: 44px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      background: rgba(34, 52, 94, 0.92);
+      border-color: rgba(150, 200, 255, 0.55);
+    }
+
+    .tool-btn.active {
+      background: rgba(46, 230, 166, 0.18);
+      border-color: var(--emerald);
+      box-shadow: 0 0 14px rgba(46, 230, 166, 0.3);
+    }
+
+    .tool-btn[data-tool="purge"].active {
+      background: rgba(255, 59, 107, 0.2);
+      border-color: var(--crimson);
+      box-shadow: 0 0 14px rgba(255, 59, 107, 0.3);
+    }
+
+    .tool-btn[data-tool="bridge"].active {
+      background: rgba(76, 201, 240, 0.2);
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(76, 201, 240, 0.3);
+    }
+
+    .tool-btn[data-tool="inspect"].active {
+      background: rgba(199, 125, 255, 0.2);
+      border-color: var(--violet);
+      box-shadow: 0 0 14px rgba(199, 125, 255, 0.3);
+    }
+
+    .tool-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tool-key {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-dim);
+    }
+
+    .tool-cost {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--gold);
+    }
+
+    /* Species Inspector Card */
+    .inspector-card {
+      pointer-events: auto;
+      width: 280px;
+      max-width: 34vw;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .inspector-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .trophic-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(46, 230, 166, 0.18);
+      color: var(--emerald);
+      border: 1px solid rgba(46, 230, 166, 0.45);
+      white-space: nowrap;
+    }
+
+    .trophic-badge.keystone {
+      background: rgba(199, 125, 255, 0.22);
+      color: #e6c6ff;
+      border-color: var(--gold);
+    }
+
+    .trophic-badge.herbivore {
+      background: rgba(76, 201, 240, 0.18);
+      color: var(--cyan);
+      border-color: rgba(76, 201, 240, 0.45);
+    }
+
+    .trophic-badge.pollinator {
+      background: rgba(255, 209, 102, 0.18);
+      color: var(--gold);
+      border-color: rgba(255, 209, 102, 0.45);
+    }
+
+    .trophic-badge.invasive {
+      background: rgba(255, 59, 107, 0.22);
+      color: #ff8aa8;
+      border-color: var(--crimson);
+    }
+
+    .inspector-desc {
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
+    .inspector-metrics {
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+    }
+
+    .inspector-action-btn {
+      margin-top: 2px;
+      width: 100%;
+      appearance: none;
+      border: 1px solid var(--emerald);
+      background: rgba(46, 230, 166, 0.18);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 7px 10px;
+      min-height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .inspector-action-btn:hover:not(:disabled) {
+      background: rgba(46, 230, 166, 0.34);
+    }
+
+    .inspector-action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .inspector-action-btn.danger {
+      border-color: var(--crimson);
+      background: rgba(255, 59, 107, 0.22);
+    }
+
+    .inspector-action-btn.cyan {
+      border-color: var(--cyan);
+      background: rgba(76, 201, 240, 0.22);
+    }
+
+    /* Legend Drawer */
+    #legend-panel {
+      position: absolute;
+      top: 66px;
+      right: 14px;
+      pointer-events: auto;
+      width: 264px;
+      z-index: 20;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+    }
+
+    #legend-panel.open {
+      display: flex;
+    }
+
+    .legend-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-main);
+    }
+
+    .legend-swatch {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .legend-tip {
+      font-size: 11px;
+      color: var(--text-dim);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 6px;
+      line-height: 1.4;
+    }
+
+    /* Fullscreen Overlays (Title & End Screen) */
+    .overlay-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(7, 11, 20, 0.42) 0%, rgba(5, 9, 18, 0.82) 100%);
+      backdrop-filter: blur(3px);
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(10, 17, 34, 0.92);
+      border: 1px solid rgba(110, 175, 255, 0.35);
+      border-radius: 18px;
+      padding: 26px 28px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(76, 201, 240, 0.14);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      background: linear-gradient(135deg, #ffffff 0%, #4cc9f0 50%, #2ee6a6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 24px rgba(46, 230, 166, 0.25);
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-dim);
+      line-height: 1.45;
+      max-width: 460px;
+    }
+
+    .biome-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .biome-choice {
+      appearance: none;
+      background: rgba(20, 32, 60, 0.78);
+      border: 1px solid rgba(120, 170, 255, 0.24);
+      border-radius: 10px;
+      padding: 10px 8px;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .biome-choice:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 50, 90, 0.9);
+    }
+
+    .biome-choice.selected {
+      border-color: var(--emerald);
+      background: rgba(46, 230, 166, 0.16);
+      box-shadow: 0 0 16px rgba(46, 230, 166, 0.26);
+    }
+
+    .biome-choice-num {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--cyan);
+    }
+
+    .biome-choice-name {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .biome-choice-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .primary-cta {
+      appearance: none;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 32px;
+      min-height: 48px;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #041019;
+      background: linear-gradient(135deg, #2ee6a6, #4cc9f0);
+      box-shadow: 0 8px 26px rgba(46, 230, 166, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 30px rgba(76, 201, 240, 0.45);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-cta {
+      appearance: none;
+      border: 1px solid rgba(155, 176, 209, 0.4);
+      border-radius: 12px;
+      padding: 11px 22px;
+      min-height: 44px;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: rgba(20, 32, 60, 0.8);
+      cursor: pointer;
+    }
+
+    .quick-legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 14px;
+      font-size: 12px;
+      color: var(--text-dim);
+      padding-top: 4px;
+    }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .end-stat-box {
+      background: rgba(18, 30, 56, 0.78);
+      border: 1px solid rgba(120, 170, 255, 0.2);
+      border-radius: 10px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .end-stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .end-stat-val {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .end-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    /* Hide keyboard hints on touch devices */
+    @media (pointer: coarse) {
+      .tool-key {
+        display: none;
+      }
+      .icon-btn {
+        min-width: 44px;
+        height: 44px;
+      }
+    }
+
+    /* Compact responsive adjustments for mobile landscape & narrower editor pane */
+    @media (max-width: 900px) {
+      #hud-layer {
+        padding: 8px 10px;
+      }
+      .hud-bio {
+        min-width: auto;
+        gap: 8px;
+      }
+      .biome-name {
+        font-size: 14px;
+      }
+      .stat-block {
+        min-width: 98px;
+      }
+      .inspector-card {
+        width: 225px;
+        padding: 8px 10px;
+      }
+      .tool-btn {
+        padding: 6px 9px;
+      }
+    }
+
+    @media (max-height: 450px) {
+      .hud-pill {
+        padding: 6px 9px;
+      }
+      .modal-card {
+        padding: 16px 20px;
+        gap: 8px;
+      }
+      .game-title {
+        font-size: 28px;
+      }
+      .title-sub {
+        font-size: 13px;
+      }
+      .biome-choice {
+        padding: 6px;
+      }
+      .inspector-desc {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud-layer" class="hidden">
+      <div class="hud-top">
+        <div class="hud-pill hud-bio">
+          <div class="biome-tag">
+            <span class="biome-level" id="hud-level-tag">BIOME 1 / 3</span>
+            <span class="biome-name" id="hud-biome-name">Kelp Forest Cove</span>
+          </div>
+          <div class="stat-block">
+            <div class="stat-header">
+              <span>Biodiversity</span>
+              <span class="stat-value" id="hud-bio-val">84%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="hud-bio-fill"></div>
+              <div class="meter-threshold" title="Collapse Threshold (35%)"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-pill stability-pill">
+            <div class="stat-header">
+              <span>Biome Stability</span>
+              <span class="stat-value" id="hud-time-val" style="color: var(--cyan);">00:00 / 01:05</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill stability-fill" id="hud-stab-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+          <div id="event-banner">Wildfire approaching eastern sector!</div>
+        </div>
+
+        <div class="hud-controls">
+          <button class="icon-btn" id="btn-speed-0" title="Pause (Space)">❚❚</button>
+          <button class="icon-btn active" id="btn-speed-1" title="Normal Speed">1×</button>
+          <button class="icon-btn" id="btn-speed-2" title="Fast Speed">2×</button>
+          <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">🔊</button>
+          <button class="icon-btn" id="btn-legend" title="Food Web Legend (H)">?</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="hud-pill tool-dock">
+          <div class="rp-gauge">
+            <span class="rp-label">Restore Pts</span>
+            <span class="rp-val" id="hud-rp-val">50</span>
+            <div class="rp-track"><div class="rp-fill" id="hud-rp-fill"></div></div>
+          </div>
+          <div class="tool-buttons">
+            <button class="tool-btn active" data-tool="inspect" id="tool-inspect">
+              <span class="tool-title-row">Inspect <span class="tool-key">1</span></span>
+              <span class="tool-cost" style="color: var(--violet);">Trace Web</span>
+            </button>
+            <button class="tool-btn" data-tool="rewild" id="tool-rewild">
+              <span class="tool-title-row">Rewild <span class="tool-key">2</span></span>
+              <span class="tool-cost">20 RP</span>
+            </button>
+            <button class="tool-btn" data-tool="purge" id="tool-purge">
+              <span class="tool-title-row">Purge <span class="tool-key">3</span></span>
+              <span class="tool-cost">25 RP</span>
+            </button>
+            <button class="tool-btn" data-tool="bridge" id="tool-bridge">
+              <span class="tool-title-row">Bridge <span class="tool-key">4</span></span>
+              <span class="tool-cost">15 RP</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-pill inspector-card" id="inspector-card">
+          <div class="inspector-head">
+            <span class="inspector-name" id="insp-name">Select a Node</span>
+            <span class="trophic-badge" id="insp-badge">Food Web</span>
+          </div>
+          <div class="inspector-desc" id="insp-desc">
+            Hover or tap any glowing species to trace upstream food sources and downstream trophic cascades.
+          </div>
+          <div class="inspector-metrics" id="insp-metrics" style="display: none;">
+            <span id="insp-hp">HP 100%</span>
+            <span id="insp-food">Food 100%</span>
+            <span id="insp-deps">Web 0→0</span>
+          </div>
+          <button class="inspector-action-btn" id="insp-action-btn" style="display: none;">Rewild (20 RP)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Collapsible Legend Drawer -->
+    <div class="hud-pill" id="legend-panel">
+      <div class="legend-title">
+        <span>Trophic Legend</span>
+        <button class="icon-btn" id="btn-close-legend" style="height:26px; min-width:26px; font-size:12px;">✕</button>
+      </div>
+      <div class="legend-row"><span class="legend-swatch" style="color:#2ee6a6;">⬡</span><span><b>Producer</b> — Base energy source</span></div>
+      <div class="legend-row"><span class="legend-swatch" style="color:#ffd166;">◆</span><span><b>Pollinator</b> — Boosts producers</span></div>
+      <div class="legend-row"><span class="legend-swatch" style="color:#4cc9f0;">●</span><span><b>Herbivore</b> — Feeds on producers</span></div>
+      <div class="legend-row"><span class="legend-swatch" style="color:#c77dff;">★</span><span><b>Keystone</b> — Anchors entire web</span></div>
+      <div class="legend-row"><span class="legend-swatch" style="color:#ff3b6b;">▼</span><span><b>Invasive</b> — Drains native food</span></div>
+      <div class="legend-tip">
+        Keep Biodiversity above <b>35%</b> until Stability reaches <b>100%</b>. Douse or bridge burning &amp; fragmented tiles before migration waves scatter the web!
+      </div>
+    </div>
+
+    <!-- Title Screen Overlay -->
+    <div class="overlay-backdrop" id="title-overlay">
+      <div class="modal-card">
+        <div class="title-kicker">Restoration Ecology Simulation</div>
+        <h1 class="game-title">KEYSTONE CASCADE</h1>
+        <p class="title-sub">
+          An ecosystem is a living Jenga tower. Trace hidden food-web links, reinforce keystone species, purge invasives, and bridge wildfire scars before a trophic cascade collapses the biome.
+        </p>
+        <div class="biome-selector" id="biome-selector">
+          <button class="biome-choice selected" data-level="0">
+            <span class="biome-choice-num">BIOME 01</span>
+            <span class="biome-choice-name">Kelp Cove</span>
+            <span class="biome-choice-meta">Keystone: Sea Otter</span>
+          </button>
+          <button class="biome-choice" data-level="1">
+            <span class="biome-choice-num">BIOME 02</span>
+            <span class="biome-choice-name">River Woodland</span>
+            <span class="biome-choice-meta">Keystone: Gray Wolf</span>
+          </button>
+          <button class="biome-choice" data-level="2">
+            <span class="biome-choice-num">BIOME 03</span>
+            <span class="biome-choice-name">Emerald Canopy</span>
+            <span class="biome-choice-meta">Keystone: Fig Wasp</span>
+          </button>
+        </div>
+        <button class="primary-cta" id="btn-start-game">Start Restoration</button>
+        <div class="quick-legend-strip">
+          <span><b style="color:#2ee6a6;">⬡</b> Producer</span>
+          <span><b style="color:#ffd166;">◆</b> Pollinator</span>
+          <span><b style="color:#4cc9f0;">●</b> Herbivore</span>
+          <span><b style="color:#c77dff;">★</b> Keystone</span>
+          <span><b style="color:#ff3b6b;">▼</b> Invasive</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Collapse End Screen -->
+    <div class="overlay-backdrop hidden" id="end-overlay">
+      <div class="modal-card">
+        <div class="title-kicker" id="end-kicker">BIOME STABILIZED</div>
+        <h2 class="game-title" id="end-title" style="font-size: clamp(28px, 4.5vw, 40px);">Ecosystem Restored</h2>
+        <p class="title-sub" id="end-summary">
+          Your targeted keystone interventions held the food web together and prevented a trophic collapse.
+        </p>
+        <div class="end-stats">
+          <div class="end-stat-box">
+            <span class="end-stat-label">Biodiversity</span>
+            <span class="end-stat-val" id="end-bio">82%</span>
+          </div>
+          <div class="end-stat-box">
+            <span class="end-stat-label">Keystones Held</span>
+            <span class="end-stat-val" id="end-keystones">2 / 2</span>
+          </div>
+          <div class="end-stat-box">
+            <span class="end-stat-label">Score</span>
+            <span class="end-stat-val" id="end-score">1240</span>
+          </div>
+        </div>
+        <div class="end-actions">
+          <button class="primary-cta" id="btn-end-primary">Next Biome</button>
+          <button class="secondary-cta" id="btn-end-menu">Biome Select</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

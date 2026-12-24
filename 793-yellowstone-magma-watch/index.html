@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Yellowstone Magma Watch</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-obsidian: #070b11;
+      --bg-panel: #0d141f;
+      --bg-card: #121c2a;
+      --border-dim: rgba(56, 242, 255, 0.22);
+      --border-bright: rgba(56, 242, 255, 0.55);
+      --cyan: #38f2ff;
+      --emerald: #2ee68a;
+      --amber: #ffb830;
+      --crimson: #ff4757;
+      --text-main: #e6f1ff;
+      --text-muted: #8ea4be;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-obsidian);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    #app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100dvh;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* TOP OBSERVATORY BAR */
+    #top-bar {
+      height: 44px;
+      min-height: 44px;
+      background: linear-gradient(180deg, #101927 0%, #0a1019 100%);
+      border-bottom: 1px solid var(--border-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 1.2px;
+      color: var(--cyan);
+      white-space: nowrap;
+      text-shadow: 0 0 10px rgba(56, 242, 255, 0.35);
+    }
+
+    .alert-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      border: 1px solid var(--emerald);
+      color: var(--emerald);
+      background: rgba(46, 230, 138, 0.12);
+      white-space: nowrap;
+    }
+    .alert-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+    .alert-pill.geyser {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(56, 242, 255, 0.12);
+    }
+    .alert-pill.elevated {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(255, 184, 48, 0.14);
+    }
+    .alert-pill.critical,
+    .alert-pill.erupting {
+      border-color: var(--crimson);
+      color: var(--crimson);
+      background: rgba(255, 71, 87, 0.18);
+      animation: pulseAlert 0.8s infinite alternate;
+    }
+
+    @keyframes pulseAlert {
+      from { box-shadow: 0 0 4px rgba(255, 71, 87, 0.25); }
+      to { box-shadow: 0 0 14px rgba(255, 71, 87, 0.75); }
+    }
+
+    .scenario-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .scenario-btn {
+      background: #121c2a;
+      border: 1px solid rgba(142, 164, 190, 0.28);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .scenario-btn:hover {
+      border-color: var(--cyan);
+      color: var(--text-main);
+    }
+    .scenario-btn.active {
+      background: rgba(56, 242, 255, 0.18);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .metric-chip {
+      font-size: 11px;
+      color: var(--text-main);
+      background: #121c2a;
+      border: 1px solid var(--border-dim);
+      padding: 4px 8px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .metric-chip span {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .icon-btn {
+      background: #142030;
+      border: 1px solid var(--border-dim);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 3px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    /* MAIN WORKSPACE SPLIT */
+    #main-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: row;
+      overflow: hidden;
+    }
+
+    /* LEFT: GEOLOGICAL CROSS-SECTION VIEWPORT */
+    #stage-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      background: #060a10;
+      overflow: hidden;
+    }
+
+    #game-canvas-host {
+      width: 100%;
+      height: 100%;
+    }
+    #game-canvas-host canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Depth scale ruler on left edge of cross-section */
+    #depth-ruler {
+      position: absolute;
+      left: 8px;
+      top: 12%;
+      bottom: 6%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .depth-tick {
+      font-size: 10px;
+      color: rgba(230, 241, 255, 0.78);
+      background: rgba(7, 11, 17, 0.72);
+      border-left: 2px solid var(--cyan);
+      padding: 1px 5px;
+      border-radius: 0 2px 2px 0;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    /* Status ticker banner at bottom of cross-section */
+    #status-ticker {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      background: rgba(7, 11, 17, 0.84);
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-size: 11px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 6;
+    }
+    #status-note {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #risk-inline {
+      font-weight: 700;
+      color: var(--emerald);
+      white-space: nowrap;
+    }
+
+    /* RIGHT: TELEMETRY & CONTROL DECK */
+    #control-deck {
+      width: 344px;
+      min-width: 310px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-dim);
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px;
+      gap: 7px;
+      overflow-y: auto;
+      z-index: 15;
+    }
+
+    .panel-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 7px 9px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+    .panel-head .diag-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    /* Seismograph Monitor */
+    #seismo-canvas {
+      display: block;
+      width: 100%;
+      height: 76px;
+      background: #050a10;
+      border: 1px solid rgba(56, 242, 255, 0.3);
+      border-radius: 3px;
+    }
+    .seismo-legend {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* 2x2 Telemetry Readout Grid */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .tel-card {
+      background: #0c141f;
+      border: 1px solid rgba(56, 242, 255, 0.16);
+      border-radius: 4px;
+      padding: 5px 7px;
+    }
+    .tel-label {
+      font-size: 9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .tel-value {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--text-main);
+      margin-top: 1px;
+      line-height: 1.15;
+    }
+    .tel-sub {
+      font-size: 9px;
+      color: var(--cyan);
+      margin-top: 1px;
+    }
+    .mini-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 2px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+    .mini-bar-fill {
+      height: 100%;
+      width: 30%;
+      background: var(--emerald);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    /* Parameter Sliders */
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+    }
+    .slider-top label {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+    .slider-val {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #1a283b;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #071018;
+      box-shadow: 0 0 8px rgba(56, 242, 255, 0.6);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid #071018;
+      cursor: pointer;
+    }
+
+    /* Active Interventions Grid */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .action-btn {
+      position: relative;
+      overflow: hidden;
+      background: #132133;
+      border: 1px solid rgba(56, 242, 255, 0.34);
+      border-radius: 4px;
+      padding: 6px 7px;
+      min-height: 44px;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: border-color 0.15s ease, transform 0.08s ease;
+    }
+    .action-btn.span-2 {
+      grid-column: span 2;
+    }
+    .action-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: #182b42;
+    }
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    .action-btn:disabled {
+      opacity: 0.62;
+      cursor: not-allowed;
+      border-color: rgba(142, 164, 190, 0.25);
+    }
+    .action-btn .act-title {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 2;
+    }
+    .action-btn .act-key {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--cyan);
+      background: rgba(56, 242, 255, 0.14);
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+    .action-btn .act-sub {
+      font-size: 9px;
+      color: var(--text-muted);
+      margin-top: 1px;
+      z-index: 2;
+    }
+    .action-btn .cd-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--amber);
+      z-index: 3;
+      transition: width 0.08s linear;
+    }
+    .action-btn.active-effect {
+      border-color: var(--emerald);
+      box-shadow: inset 0 0 12px rgba(46, 230, 138, 0.22);
+    }
+
+    /* TITLE & ERUPTION OVERLAYS (over live geological cross-section) */
+    .stage-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, rgba(7, 12, 20, 0.56) 0%, rgba(5, 8, 14, 0.84) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+    .stage-overlay.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      width: 100%;
+      max-width: 470px;
+      background: rgba(11, 18, 29, 0.94);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      padding: 20px 22px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.72), 0 0 24px rgba(56, 242, 255, 0.16);
+      text-align: center;
+    }
+    .overlay-eyebrow {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .overlay-title {
+      font-family: var(--font-display);
+      font-size: 30px;
+      line-height: 1.1;
+      color: #ffffff;
+      text-shadow: 0 0 16px rgba(56, 242, 255, 0.35);
+      margin-bottom: 10px;
+    }
+    .overlay-desc {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+    .overlay-facts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+    .fact-pill {
+      background: rgba(18, 28, 42, 0.9);
+      border: 1px solid var(--border-dim);
+      border-radius: 4px;
+      padding: 7px 9px;
+      font-size: 10px;
+      line-height: 1.35;
+      color: var(--text-main);
+    }
+    .fact-pill strong {
+      color: var(--amber);
+      display: block;
+      margin-bottom: 2px;
+      font-family: var(--font-display);
+      font-size: 11px;
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 46px;
+      background: linear-gradient(180deg, #27d3e6 0%, #1597b5 100%);
+      border: 1px solid #84f8ff;
+      border-radius: 5px;
+      color: #041017;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(56, 242, 255, 0.4);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.1);
+    }
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+    .primary-cta.danger {
+      background: linear-gradient(180deg, #ff5f6d 0%, #c92a38 100%);
+      border-color: #ff9fa8;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(255, 71, 87, 0.45);
+    }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 12px 0 16px;
+    }
+    .report-stat {
+      background: #0c141f;
+      border: 1px solid rgba(255, 71, 87, 0.35);
+      border-radius: 4px;
+      padding: 8px;
+    }
+    .report-stat .r-lbl {
+      font-size: 9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .report-stat .r-val {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--crimson);
+      margin-top: 2px;
+    }
+
+    /* Compact responsive adjustments for editor pane (~820px) and phone landscape (844x390) */
+    @media (max-width: 1020px) {
+      .alert-pill {
+        display: none;
+      }
+      #control-deck {
+        width: 286px;
+        min-width: 266px;
+        padding: 6px 7px;
+        gap: 5px;
+      }
+      .brand-title {
+        font-size: 14px;
+      }
+      .scenario-btn {
+        font-size: 9px;
+        padding: 4px 6px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #top-bar {
+        height: 34px;
+        min-height: 34px;
+        padding: 0 8px;
+        gap: 6px;
+      }
+      .brand-title {
+        font-size: 12px;
+      }
+      .metric-chip,
+      .icon-btn {
+        font-size: 10px;
+        padding: 3px 6px;
+      }
+      #depth-ruler {
+        display: none;
+      }
+      #status-ticker {
+        font-size: 10px;
+        padding: 3px 8px;
+        bottom: 5px;
+      }
+      #control-deck {
+        width: 396px;
+        min-width: 370px;
+        padding: 4px 6px;
+        gap: 5px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto 1fr;
+        align-content: start;
+        overflow: hidden;
+      }
+      .panel-box {
+        padding: 4px 6px;
+      }
+      .panel-head {
+        font-size: 10px;
+        margin-bottom: 3px;
+      }
+      .panel-head .diag-tag {
+        display: none;
+      }
+      #seismo-canvas {
+        height: 48px;
+      }
+      .seismo-legend {
+        display: none;
+      }
+      .telemetry-grid {
+        gap: 4px;
+      }
+      .tel-card {
+        padding: 3px 5px;
+      }
+      .tel-label {
+        font-size: 8px;
+      }
+      .tel-value {
+        font-size: 12px;
+      }
+      .tel-sub {
+        font-size: 8px;
+      }
+      .mini-bar {
+        margin-top: 2px;
+      }
+      .slider-list {
+        gap: 4px;
+      }
+      .slider-top {
+        font-size: 9px;
+      }
+      input[type="range"] {
+        height: 4px;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        width: 13px;
+        height: 13px;
+      }
+      .action-grid {
+        gap: 4px;
+      }
+      .action-btn {
+        min-height: 32px;
+        padding: 3px 5px;
+      }
+      .action-btn .act-title {
+        font-size: 10px;
+      }
+      .action-btn .act-sub {
+        display: none;
+      }
+      .overlay-card {
+        padding: 12px 16px;
+        max-width: 380px;
+      }
+      .overlay-title {
+        font-size: 20px;
+        margin-bottom: 6px;
+      }
+      .overlay-desc {
+        font-size: 11px;
+        margin-bottom: 10px;
+      }
+      .overlay-facts {
+        display: none;
+      }
+      .primary-cta {
+        min-height: 40px;
+        font-size: 15px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Observatory Header -->
+    <header id="top-bar">
+      <div class="brand-group">
+        <div class="brand-title">YELLOWSTONE MAGMA WATCH</div>
+        <div id="alert-pill" class="alert-pill">
+          <span class="dot"></span>
+          <span id="alert-pill-text">CALM CRYSTAL MUSH</span>
+        </div>
+      </div>
+
+      <div class="scenario-group" role="group" aria-label="Scenario Presets">
+        <button class="scenario-btn active" data-scenario="realistic">Realistic Mush</button>
+        <button class="scenario-btn" data-scenario="gas_crisis">Gas Buildup</button>
+        <button class="scenario-btn" data-scenario="silica_lockup">Silica Lockup</button>
+      </div>
+
+      <div class="top-right">
+        <div class="metric-chip">DAY <span id="hud-days">0</span></div>
+        <div class="metric-chip">SCORE <span id="hud-score">0</span></div>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio">SFX ON</button>
+        <button id="btn-reset" class="icon-btn" title="Reset Simulation">RESET</button>
+      </div>
+    </header>
+
+    <!-- Main Split: Cross-Section Canvas + Telemetry Deck -->
+    <main id="main-body">
+      <section id="stage-wrap">
+        <div id="game-canvas-host"></div>
+
+        <div id="depth-ruler" aria-hidden="true">
+          <div class="depth-tick">0 km</div>
+          <div class="depth-tick">-3 km</div>
+          <div class="depth-tick">-7 km</div>
+          <div class="depth-tick">-12 km</div>
+        </div>
+
+        <div id="status-ticker">
+          <span id="status-note">Chamber is ~85% solid crystal mush. Periodic geysers are normal.</span>
+          <span id="risk-inline">RISK 12%</span>
+        </div>
+
+        <!-- Title Overlay -->
+        <div id="title-overlay" class="stage-overlay">
+          <div class="overlay-card">
+            <div class="overlay-eyebrow">Volcanology Observatory Telemetry</div>
+            <h1 class="overlay-title">YELLOWSTONE MAGMA WATCH</h1>
+            <p class="overlay-desc">
+              Monitor Yellowstone's crystal-mush reservoir. Tune silica viscosity, gas pressure, and seismic filters to separate harmless geysers from true eruption precursors.
+            </p>
+            <div class="overlay-facts">
+              <div class="fact-pill">
+                <strong>Crystal Mush Reality</strong>
+                Real seismic imaging shows ~85% solid crystal lattice — not a liquid bomb.
+              </div>
+              <div class="fact-pill">
+                <strong>Silica Traps Gas</strong>
+                High-silica rhyolite traps explosive bubbles, raising stratospheric ash risk.
+              </div>
+            </div>
+            <button id="btn-start" class="primary-cta">START MONITORING</button>
+          </div>
+        </div>
+
+        <!-- Post-Eruption Stratospheric Cooling Report -->
+        <div id="eruption-overlay" class="stage-overlay hidden">
+          <div class="overlay-card" style="border-color: rgba(255, 71, 87, 0.7);">
+            <div class="overlay-eyebrow" style="color: var(--crimson);">Caldera Super-Eruption Event</div>
+            <h2 class="overlay-title" style="color: #ff8a94;">CHAMBER BREACHED</h2>
+            <p class="overlay-desc" id="eruption-summary">
+              High-viscosity magma and trapped volatile gases overwhelmed the caldera faults, injecting volcanic aerosols into the stratosphere.
+            </p>
+            <div class="report-grid">
+              <div class="report-stat">
+                <div class="r-lbl">Stratospheric Cooling</div>
+                <div class="r-val" id="rep-cooling">-4.8°C</div>
+              </div>
+              <div class="report-stat">
+                <div class="r-lbl">Explosivity Index</div>
+                <div class="r-val" id="rep-vei">VEI 7</div>
+              </div>
+              <div class="report-stat">
+                <div class="r-lbl">Ash Ejecta Volume</div>
+                <div class="r-val" id="rep-ash">420 km³</div>
+              </div>
+              <div class="report-stat">
+                <div class="r-lbl">Days Monitored</div>
+                <div class="r-val" id="rep-days" style="color: var(--cyan);">18 d</div>
+              </div>
+            </div>
+            <button id="btn-restart-eruption" class="primary-cta danger">RESET / NEW SIMULATION</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Observatory Telemetry & Control Deck -->
+      <aside id="control-deck">
+        <!-- Live Glowing Seismograph -->
+        <div class="panel-box">
+          <div class="panel-head">
+            <span>Seismic Monitor</span>
+            <span id="seismo-diag" class="diag-tag">CALM CRYSTAL MUSH</span>
+          </div>
+          <canvas id="seismo-canvas" width="320" height="76"></canvas>
+          <div class="seismo-legend">
+            <span><i class="leg-dot" style="background:#38f2ff"></i>Deep Filtered</span>
+            <span><i class="leg-dot" style="background:#ffb830"></i>Surface Geyser</span>
+            <span><i class="leg-dot" style="background:#2ee68a"></i>Charge Echo</span>
+          </div>
+        </div>
+
+        <!-- Core Telemetry Readouts -->
+        <div class="telemetry-grid">
+          <div class="tel-card">
+            <div class="tel-label">Chamber &amp; Mush</div>
+            <div class="tel-value" id="val-temp">775°C</div>
+            <div class="tel-sub" id="val-mush">85% Solid Mush</div>
+            <div class="mini-bar"><div id="bar-mush" class="mini-bar-fill"></div></div>
+          </div>
+
+          <div class="tel-card">
+            <div class="tel-label">Gas Pressure</div>
+            <div class="tel-value" id="val-gas">150 MPa</div>
+            <div class="tel-sub" id="val-gas-pct">28% Critical</div>
+            <div class="mini-bar"><div id="bar-gas" class="mini-bar-fill"></div></div>
+          </div>
+
+          <div class="tel-card">
+            <div class="tel-label">Magma Viscosity</div>
+            <div class="tel-value" id="val-visc">10⁶·⁸ Pa·s</div>
+            <div class="tel-sub" id="val-magma-type">Rhyolitic (Thick)</div>
+          </div>
+
+          <div class="tel-card">
+            <div class="tel-label">Ash Cooling Model</div>
+            <div class="tel-value" id="val-cooling" style="color: var(--amber);">-1.4°C</div>
+            <div class="tel-sub" id="val-vei">VEI 5 · 42 km³</div>
+          </div>
+        </div>
+
+        <!-- Parameter Tuning Sliders -->
+        <div class="panel-box">
+          <div class="panel-head">
+            <span>Geophysical Parameters</span>
+            <span style="font-size:9px; color:var(--text-muted);">REAL-TIME</span>
+          </div>
+          <div class="slider-list">
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="slider-silica">Magma Silica (SiO₂)</label>
+                <span id="lbl-silica" class="slider-val">68%</span>
+              </div>
+              <input id="slider-silica" type="range" min="45" max="75" step="1" value="68">
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="slider-gas">Dissolved Gas Inflow</label>
+                <span id="lbl-gas" class="slider-val">26%</span>
+              </div>
+              <input id="slider-gas" type="range" min="10" max="100" step="1" value="26">
+            </div>
+
+            <div class="slider-row">
+              <div class="slider-top">
+                <label for="slider-gain">Seismic Filter Gain</label>
+                <span id="lbl-gain" class="slider-val">58%</span>
+              </div>
+              <input id="slider-gain" type="range" min="0" max="100" step="1" value="58">
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Observatory Interventions -->
+        <div class="panel-box">
+          <div class="panel-head">
+            <span>Observatory Interventions</span>
+            <span style="font-size:9px; color:var(--text-muted);">KEYS 1–5</span>
+          </div>
+          <div class="action-grid">
+            <button class="action-btn" data-action="cold_water" title="Pump cold water deep into crust">
+              <div class="act-title"><span>Cold Water</span><span class="act-key">1</span></div>
+              <div class="act-sub">Cool chamber · +Mush</div>
+              <div class="cd-bar"></div>
+            </button>
+
+            <button class="action-btn" data-action="bleed_gas" title="Vent excess dissolved gas safely">
+              <div class="act-title"><span>Bleed Gas</span><span class="act-key">2</span></div>
+              <div class="act-sub">Vent volatile MPa</div>
+              <div class="cd-bar"></div>
+            </button>
+
+            <button class="action-btn" data-action="heat_sinks" title="Divert superheated water to natural heat sinks">
+              <div class="act-title"><span>Heat Sinks</span><span class="act-key">3</span></div>
+              <div class="act-sub">Calm geysers · -Heat</div>
+              <div class="cd-bar"></div>
+            </button>
+
+            <button class="action-btn" data-action="dampeners" title="Pin unstable fault lines with hydraulic clamps">
+              <div class="act-title"><span>Dampeners</span><span class="act-key">4</span></div>
+              <div class="act-sub">Pin caldera faults</div>
+              <div class="cd-bar"></div>
+            </button>
+
+            <button class="action-btn span-2" data-action="seismic_charge" title="Drop explosive charge down shaft to map crystal mush cavities">
+              <div class="act-title"><span>Drop Seismic Charge</span><span class="act-key">5</span></div>
+              <div class="act-sub">Pulse seismograph &amp; map chamber crystal-mush cavities</div>
+              <div class="cd-bar"></div>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

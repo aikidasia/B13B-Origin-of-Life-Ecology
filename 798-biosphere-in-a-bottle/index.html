@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Biosphere in a Bottle</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --cream: #faf6eb;
+      --cream-glass: rgba(250, 246, 235, 0.92);
+      --cream-soft: rgba(250, 246, 235, 0.84);
+      --bark: #3b2d22;
+      --bark-muted: #6c5947;
+      --sage: #4a7c59;
+      --sage-bright: #34a862;
+      --sage-light: #e5f2e8;
+      --amber: #d9822b;
+      --amber-bg: #fef3e2;
+      --red: #d14343;
+      --red-bg: #fdeaea;
+      --water: #2b8ead;
+      --border: rgba(88, 68, 49, 0.24);
+      --shadow: 0 8px 24px rgba(45, 34, 22, 0.16);
+      --font-display: 'LilitaOne', Georgia, serif;
+      --font-body: 'VarelaRound', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e6dcc7;
+      font-family: var(--font-body);
+      color: var(--bark);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Warm green equilibrium restored screen pulse */
+    #eq-pulse {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 52%, rgba(88, 222, 136, 0.06) 25%, rgba(56, 198, 110, 0.36) 72%, rgba(36, 168, 88, 0.56) 100%);
+      box-shadow: inset 0 0 80px rgba(72, 224, 130, 0.65);
+      transition: opacity 0.2s ease-out;
+    }
+    #eq-pulse.active {
+      animation: eqPulseAnim 1.35s ease-out forwards;
+    }
+    @keyframes eqPulseAnim {
+      0%   { opacity: 0; transform: scale(0.98); }
+      18%  { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.02); }
+    }
+
+    /* HUD root overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    #hud-root.hidden-hud {
+      display: none;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--cream-glass);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(6px);
+    }
+
+    /* Top Day & Time Bar */
+    .day-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      margin-left: 44px; /* Keep clear of top-left host menu on phones */
+      flex-wrap: wrap;
+    }
+
+    .day-block {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .day-value {
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.4px;
+      color: var(--bark);
+      line-height: 1;
+    }
+
+    .day-total {
+      font-size: 13px;
+      color: var(--bark-muted);
+    }
+
+    .season-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--sage-light);
+      color: var(--sage);
+      border: 1px solid rgba(74, 124, 89, 0.25);
+    }
+
+    .light-cycle-box {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .cycle-icon {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .cycle-track {
+      width: 58px;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #f7c96d 0%, #ffe699 50%, #4b5d8c 75%, #2d385c 100%);
+      position: relative;
+      border: 1px solid rgba(59, 45, 34, 0.25);
+    }
+
+    .cycle-marker {
+      position: absolute;
+      top: -3px;
+      width: 6px;
+      height: 12px;
+      border-radius: 3px;
+      background: #fff;
+      border: 2px solid var(--bark);
+      transform: translateX(-50%);
+      left: 20%;
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    .speed-btn {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 34px;
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #fffdf7;
+      color: var(--bark);
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s, border-color 0.12s;
+    }
+    .speed-btn:hover {
+      background: #f0eadc;
+    }
+    .speed-btn:active {
+      transform: scale(0.95);
+    }
+    .speed-btn.active {
+      background: var(--sage);
+      color: #fff;
+      border-color: #355f42;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 40px;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: var(--cream-glass);
+      color: var(--bark);
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: var(--shadow);
+      transition: background 0.12s, transform 0.08s;
+    }
+    .icon-btn:hover {
+      background: #fff;
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main middle row: Left Gauges, Center Dome clear, Right Controls */
+    .hud-middle {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+      padding: 8px 0;
+    }
+
+    /* Left Panel: Live O2, CO2, N2 Ring Gauges */
+    .gauges-panel {
+      width: 242px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      color: var(--bark);
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .seal-badge {
+      font-family: var(--font-body);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #efe5cf;
+      color: #6b4e2b;
+      border: 1px solid rgba(107, 78, 43, 0.25);
+    }
+
+    .ring-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: rgba(255, 253, 247, 0.72);
+      border: 1.5px solid rgba(88, 68, 49, 0.12);
+      position: relative;
+      cursor: help;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .ring-row[data-zone="warn"] {
+      border-color: rgba(217, 130, 43, 0.55);
+      background: rgba(254, 243, 226, 0.88);
+    }
+    .ring-row[data-zone="crit"] {
+      border-color: rgba(209, 67, 67, 0.72);
+      background: rgba(253, 234, 234, 0.92);
+      animation: critPulse 1s ease-in-out infinite;
+    }
+    @keyframes critPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(209, 67, 67, 0.28); }
+      50% { box-shadow: 0 0 0 5px rgba(209, 67, 67, 0.12); }
+    }
+
+    .ring-svg {
+      width: 54px;
+      height: 54px;
+      flex-shrink: 0;
+    }
+
+    .ring-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ring-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .ring-name {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--bark);
+    }
+
+    .ring-val {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--bark);
+    }
+
+    .ring-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .ring-status.ok { color: #2b8a4e; }
+    .ring-status.warn { color: #b86614; }
+    .ring-status.crit { color: #bf2e2e; }
+
+    .ring-range {
+      font-size: 10.5px;
+      color: var(--bark-muted);
+    }
+
+    /* Ecosystem mini stocks */
+    .stocks-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stock-pill {
+      background: rgba(255, 253, 247, 0.75);
+      border: 1px solid rgba(88, 68, 49, 0.14);
+      border-radius: 10px;
+      padding: 5px 7px;
+    }
+
+    .stock-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--bark-muted);
+      margin-bottom: 3px;
+      white-space: nowrap;
+    }
+
+    .stock-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(59, 45, 34, 0.12);
+      overflow: hidden;
+    }
+
+    .stock-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s linear;
+    }
+
+    /* Right Panel: Sealed Dome Controls */
+    .controls-panel {
+      width: 236px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .control-group {
+      background: rgba(255, 253, 247, 0.78);
+      border: 1.5px solid rgba(88, 68, 49, 0.14);
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+
+    .control-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      gap: 6px;
+    }
+
+    .control-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--bark);
+    }
+
+    .control-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sage);
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--bark);
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .step-btn:hover { background: #f2ece0; }
+    .step-btn:active { transform: scale(0.93); }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: #e2d9c5;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--sage);
+      border: 2px solid #fff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    }
+
+    .control-hint {
+      font-size: 11px;
+      color: var(--bark-muted);
+      margin-top: 5px;
+      line-height: 1.25;
+    }
+
+    .graze-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid #356343;
+      background: linear-gradient(180deg, #4fa468 0%, #3d8553 100%);
+      color: #fff;
+      font-family: var(--font-body);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      box-shadow: 0 3px 0 #2b5437;
+      transition: transform 0.08s, filter 0.12s;
+    }
+    .graze-btn:hover { filter: brightness(1.06); }
+    .graze-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #2b5437; }
+    .graze-btn.active-grazing {
+      background: linear-gradient(180deg, #d89234 0%, #bc751c 100%);
+      border-color: #8c5410;
+      box-shadow: 0 3px 0 #73440b;
+    }
+
+    .graze-modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      margin-top: 7px;
+    }
+
+    .mode-chip {
+      font-family: var(--font-body);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 4px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--bark-muted);
+      cursor: pointer;
+    }
+    .mode-chip.active {
+      background: var(--sage-light);
+      color: var(--sage);
+      border-color: var(--sage);
+    }
+
+    /* Center Status Toast / Leak Banner */
+    .hud-bottom {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      min-height: 36px;
+      pointer-events: none;
+    }
+
+    .status-toast {
+      pointer-events: auto;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      border: 2px solid transparent;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.22s, transform 0.22s;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .status-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .status-toast.eq {
+      background: #e2f9ea;
+      color: #1c6b3a;
+      border-color: #46b970;
+    }
+    .status-toast.leak {
+      background: #fdeaea;
+      color: #a82020;
+      border-color: #e05252;
+      cursor: pointer;
+    }
+    .status-toast.info {
+      background: var(--cream-glass);
+      color: var(--bark);
+      border-color: var(--border);
+    }
+
+    /* Tooltip floating box */
+    #tooltip-box {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      max-width: 240px;
+      background: #2f241b;
+      color: #faf6eb;
+      font-size: 12.5px;
+      line-height: 1.38;
+      padding: 9px 12px;
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transition: opacity 0.14s;
+    }
+    #tooltip-box.show { opacity: 1; }
+
+    /* Title & End Modals */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(34, 28, 20, 0.34);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.25s;
+    }
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(460px, 94vw);
+      background: var(--cream);
+      border: 3px solid rgba(88, 68, 49, 0.32);
+      border-radius: 24px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(32, 24, 15, 0.32);
+      text-align: center;
+      pointer-events: auto;
+    }
+
+    .title-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--sage-light);
+      color: var(--sage);
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 5vw, 44px);
+      line-height: 1.05;
+      color: var(--bark);
+      margin: 0 0 10px 0;
+    }
+
+    .modal-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--bark-muted);
+      margin: 0 0 16px 0;
+    }
+
+    .loop-preview {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .loop-chip {
+      background: #fffdf7;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 9px;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    .loop-chip strong {
+      display: block;
+      font-size: 13px;
+      color: var(--bark);
+      margin-bottom: 2px;
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 52px;
+      border-radius: 16px;
+      border: 2px solid #2e5d3c;
+      background: linear-gradient(180deg, #4ea668 0%, #3a8450 100%);
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #285134;
+      transition: transform 0.08s, filter 0.12s;
+    }
+    .primary-cta:hover { filter: brightness(1.06); }
+    .primary-cta:active { transform: translateY(3px); box-shadow: 0 2px 0 #285134; }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px 0;
+    }
+    .stat-box {
+      background: #fffdf7;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+    }
+    .stat-num {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: var(--bark);
+    }
+    .stat-lbl {
+      font-size: 11.5px;
+      color: var(--bark-muted);
+    }
+
+    /* Guide Modal */
+    .guide-list {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin: 12px 0 18px 0;
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--bark);
+    }
+    .guide-item {
+      background: #fffdf7;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+    }
+
+    /* Responsive adjustments for compact / editor pane (~820px) & phones */
+    @media (max-width: 960px) {
+      .gauges-panel { width: 196px; padding: 9px; gap: 7px; }
+      .controls-panel { width: 204px; padding: 9px; gap: 8px; }
+      .ring-svg { width: 46px; height: 46px; }
+      .day-bar { gap: 8px; padding: 6px 10px; }
+      .day-value { font-size: 19px; }
+    }
+
+    @media (max-width: 720px), (max-height: 460px) {
+      #hud-root { padding: 6px 8px; }
+      .hud-top { flex-shrink: 0; }
+      .hud-middle { padding: 4px 0; align-items: center; }
+      .hud-bottom { min-height: 0; }
+      .day-bar { margin-left: 42px; padding: 4px 8px; gap: 6px; }
+      .day-value { font-size: 16px; }
+      .speed-btn { height: 28px; min-width: 30px; font-size: 12px; }
+      .icon-btn { height: 34px; min-width: 34px; font-size: 13px; padding: 0 8px; border-radius: 10px; }
+      .season-pill, .light-cycle-box { display: none; }
+      .panel-title { font-size: 13px; }
+      .gauges-panel { width: 184px; padding: 6px 8px; gap: 4px; }
+      .controls-panel { width: 196px; padding: 6px 8px; gap: 5px; }
+      .control-group { padding: 5px 7px; border-radius: 10px; }
+      .control-head { margin-bottom: 3px; }
+      .control-label { font-size: 12px; white-space: nowrap; }
+      .control-val { font-size: 11px; }
+      .step-btn { width: 24px; height: 24px; font-size: 13px; }
+      .ring-svg { width: 34px; height: 34px; }
+      .ring-row { padding: 3px 6px; gap: 6px; }
+      .ring-name { font-size: 11.5px; white-space: nowrap; }
+      .ring-val { font-size: 13px; }
+      .ring-status { font-size: 10.5px; }
+      .ring-range, .control-hint { display: none; }
+      .stocks-grid { gap: 4px; padding-top: 3px; }
+      .stock-pill { padding: 3px 5px; }
+      .stock-top { font-size: 9.5px; }
+      .graze-btn { min-height: 32px; padding: 4px 8px; font-size: 12px; border-radius: 10px; }
+      .graze-modes { margin-top: 4px; gap: 3px; }
+      .mode-chip { padding: 3px 2px; font-size: 10.5px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="eq-pulse" aria-hidden="true"></div>
+
+  <!-- Live HUD Overlay -->
+  <div id="hud-root" class="hidden-hud">
+    <div class="hud-top">
+      <div class="hud-card day-bar">
+        <div class="day-block">
+          <span class="day-value" id="hud-day">Day 1</span>
+          <span class="day-total">/ 365</span>
+        </div>
+        <span class="season-pill" id="hud-season">Spring</span>
+        <div class="light-cycle-box" title="Daily light cycle">
+          <span class="cycle-icon" id="hud-cycle-icon">☀️</span>
+          <div class="cycle-track">
+            <div class="cycle-marker" id="hud-cycle-marker"></div>
+          </div>
+        </div>
+        <div class="speed-group" role="group" aria-label="Simulation speed">
+          <button class="speed-btn" id="btn-spd-0" data-speed="0" title="Pause (Space)">⏸</button>
+          <button class="speed-btn active" id="btn-spd-1" data-speed="1" title="Normal speed (1)">1x</button>
+          <button class="speed-btn" id="btn-spd-2" data-speed="2" title="Fast speed (2)">2x</button>
+          <button class="speed-btn" id="btn-spd-4" data-speed="4" title="Ultra speed (3)">4x</button>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-guide" title="Ecology Loop Guide">? Guide</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">🔊</button>
+      </div>
+    </div>
+
+    <div class="hud-middle">
+      <!-- Left: O2 / CO2 / N2 Ring Gauges -->
+      <div class="hud-card gauges-panel">
+        <h2 class="panel-title">
+          Gas &amp; Loops
+          <span class="seal-badge">SEALED</span>
+        </h2>
+
+        <div class="ring-row" id="gauge-o2" data-zone="ok" data-tip="Oxygen (O2): Produced by plants &amp; algae in light. Breathed by snails &amp; microbes. Patch glass leaks fast to prevent hypoxia!">
+          <svg class="ring-svg" viewBox="0 0 64 64" id="svg-o2"></svg>
+          <div class="ring-info">
+            <div class="ring-header">
+              <span class="ring-name">O₂ Oxygen</span>
+              <span class="ring-val" id="val-o2">52%</span>
+            </div>
+            <div class="ring-status ok" id="st-o2">Balanced</div>
+            <div class="ring-range">Safe: 40–65%</div>
+          </div>
+        </div>
+
+        <div class="ring-row" id="gauge-co2" data-zone="ok" data-tip="Carbon Dioxide (CO2): Released by snails &amp; microbes; consumed by plants during photosynthesis. Too high is toxic; too low starves plants.">
+          <svg class="ring-svg" viewBox="0 0 64 64" id="svg-co2"></svg>
+          <div class="ring-info">
+            <div class="ring-header">
+              <span class="ring-name">CO₂ Carbon</span>
+              <span class="ring-val" id="val-co2">46%</span>
+            </div>
+            <div class="ring-status ok" id="st-co2">Balanced</div>
+            <div class="ring-range">Safe: 32–58%</div>
+          </div>
+        </div>
+
+        <div class="ring-row" id="gauge-n2" data-zone="ok" data-tip="Nitrogen Cycle (N2): Decomposer microbes turn waste into plant nutrients. Too low starves plants; spikes cause toxic pond algae blooms.">
+          <svg class="ring-svg" viewBox="0 0 64 64" id="svg-n2"></svg>
+          <div class="ring-info">
+            <div class="ring-header">
+              <span class="ring-name">N₂ Nitrogen</span>
+              <span class="ring-val" id="val-n2">50%</span>
+            </div>
+            <div class="ring-status ok" id="st-n2">Balanced</div>
+            <div class="ring-range">Safe: 35–65%</div>
+          </div>
+        </div>
+
+        <div class="stocks-grid">
+          <div class="stock-pill" data-tip="Producer Biomass (Plants &amp; Algae). Keep near 45–65% so O2 and CO2 stay steady.">
+            <div class="stock-top"><span>🌿 Flora</span><span id="val-plants">52%</span></div>
+            <div class="stock-bar"><div class="stock-fill" id="bar-plants" style="width:52%;background:#3fa662;"></div></div>
+          </div>
+          <div class="stock-pill" data-tip="Soil Decomposer Microbes. Break waste into usable Nitrogen (N2) while releasing CO2.">
+            <div class="stock-top"><span>🦠 Microbes</span><span id="val-microbes">50%</span></div>
+            <div class="stock-bar"><div class="stock-fill" id="bar-microbes" style="width:50%;background:#c99634;"></div></div>
+          </div>
+          <div class="stock-pill" data-tip="Internal Moisture &amp; Condensation. Dry soil wilts plants; soggy soil slows microbes.">
+            <div class="stock-top"><span>💧 Moisture</span><span id="val-moisture">55%</span></div>
+            <div class="stock-bar"><div class="stock-fill" id="bar-moisture" style="width:55%;background:#3194b8;"></div></div>
+          </div>
+          <div class="stock-pill" data-tip="Algae Density in Pond. Spikes when Nitrogen &amp; Light are both high. Nudge grazers!">
+            <div class="stock-top"><span>🫧 Algae</span><span id="val-algae">22%</span></div>
+            <div class="stock-bar"><div class="stock-fill" id="bar-algae" style="width:22%;background:#5fb567;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Sealed Controls Panel -->
+      <div class="hud-card controls-panel">
+        <h2 class="panel-title">Dome Controls</h2>
+
+        <div class="control-group" data-tip="Adjusts overhead sunlamp intensity. More light speeds up photosynthesis (+O2, -CO2, +Plants, more evaporation).">
+          <div class="control-head">
+            <span class="control-label">☀️ Sunlamp Light</span>
+            <span class="control-val" id="lbl-light">50%</span>
+          </div>
+          <div class="slider-row">
+            <button class="step-btn" id="btn-light-dec" aria-label="Decrease light">−</button>
+            <input type="range" id="slider-light" min="0" max="100" step="5" value="50">
+            <button class="step-btn" id="btn-light-inc" aria-label="Increase light">+</button>
+          </div>
+          <div class="control-hint">Higher light boosts O₂ &amp; plant growth.</div>
+        </div>
+
+        <div class="control-group" data-tip="Tunes dome cooling &amp; internal condensation. Higher cooling condenses mist into droplets that hydrate soil and pond.">
+          <div class="control-head">
+            <span class="control-label">💧 Condensation</span>
+            <span class="control-val" id="lbl-cond">50%</span>
+          </div>
+          <div class="slider-row">
+            <button class="step-btn" id="btn-cond-dec" aria-label="Decrease condensation">−</button>
+            <input type="range" id="slider-cond" min="0" max="100" step="5" value="50">
+            <button class="step-btn" id="btn-cond-inc" aria-label="Increase condensation">+</button>
+          </div>
+          <div class="control-hint">Balances glass droplets &amp; soil moisture.</div>
+        </div>
+
+        <div class="control-group" data-tip="Snail grazers eat excess plant &amp; algae growth, breathing O2 and returning CO2 + nutrients for microbes.">
+          <div class="control-head">
+            <span class="control-label">🐌 Snail Grazers</span>
+            <span class="control-val" id="lbl-graze">Balanced</span>
+          </div>
+          <button class="graze-btn" id="btn-graze-nudge">🐌 Nudge Grazers</button>
+          <div class="graze-modes" role="group" aria-label="Grazing pace">
+            <button class="mode-chip" data-graze="0.6">Calm</button>
+            <button class="mode-chip active" data-graze="1.0">Balanced</button>
+            <button class="mode-chip" data-graze="1.55">Active</button>
+          </div>
+          <div class="control-hint">Trims excess plants &amp; algae, boosts CO₂.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="status-toast" id="status-toast">Equilibrium Restored!</div>
+    </div>
+  </div>
+
+  <!-- Hover Tooltip -->
+  <div id="tooltip-box" role="tooltip"></div>
+
+  <!-- Title Overlay -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="modal-card">
+      <span class="title-eyebrow">Closed-Loop Ecology Sim</span>
+      <h1 class="modal-title">Biosphere in a Bottle</h1>
+      <p class="modal-sub">
+        Seal plants, pond algae, soil microbes, and little snail grazers inside a sunlit glass dome.
+        Keep <strong>O₂</strong>, <strong>CO₂</strong>, and <strong>N₂</strong> in delicate equilibrium for <strong>365 days</strong>—without ever opening the lid!
+      </p>
+      <div class="loop-preview">
+        <div class="loop-chip">
+          <strong>🌿 Producers</strong>
+          Light + CO₂ → O₂ &amp; lush growth.
+        </div>
+        <div class="loop-chip">
+          <strong>🐌 Grazers</strong>
+          Trim overgrowth &amp; release CO₂.
+        </div>
+        <div class="loop-chip">
+          <strong>🩹 Glass Leaks</strong>
+          Tap cracks fast to save O₂!
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start">Seal Dome &amp; Begin</button>
+    </div>
+  </div>
+
+  <!-- Ecology Guide Modal -->
+  <div class="overlay-backdrop hidden" id="guide-overlay">
+    <div class="modal-card">
+      <span class="title-eyebrow">Engineer's Field Notes</span>
+      <h2 class="modal-title" style="font-size:30px;">Closed-Loop Ecology</h2>
+      <div class="guide-list">
+        <div class="guide-item"><strong>☀️ Light &amp; Plants:</strong> Raising Sunlamp speeds photosynthesis (<strong>+O₂</strong>, <strong>−CO₂</strong>, <strong>−N₂</strong>, more plants &amp; evaporation). Lowering it lets respiration recover CO₂.</div>
+        <div class="guide-item"><strong>🐌 Snail Grazing:</strong> If plants or pond algae overgrow (or CO₂ drops low), click <em>Nudge Grazers</em> or tap a snail to trim biomass and release CO₂ + organic waste.</div>
+        <div class="guide-item"><strong>🦠 Microbes &amp; Moisture:</strong> Soil bacteria convert waste into usable Nitrogen (<strong>N₂</strong>). Use <em>Condensation</em> to keep moisture near 45–65% so neither plants nor microbes stall.</div>
+        <div class="guide-item"><strong>🩹 Micro-Fractures:</strong> Hairline cracks periodically leak O₂ out of the sealed dome. Click or tap the glowing crack on the glass to patch it immediately!</div>
+      </div>
+      <button class="primary-cta" id="btn-guide-close" style="font-size:19px;min-height:46px;">Back to Terrarium</button>
+    </div>
+  </div>
+
+  <!-- Victory / Collapse Overlay -->
+  <div class="overlay-backdrop hidden" id="end-overlay">
+    <div class="modal-card">
+      <span class="title-eyebrow" id="end-eyebrow">Biosphere Report</span>
+      <h2 class="modal-title" id="end-title" style="font-size:34px;">Ecosystem Collapsed</h2>
+      <p class="modal-sub" id="end-desc">Oxygen dropped to critical levels.</p>
+      <div class="end-stats">
+        <div class="stat-box">
+          <div class="stat-num" id="stat-days">0</div>
+          <div class="stat-lbl">Days Survived</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-leaks">0</div>
+          <div class="stat-lbl">Leaks Patched</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="stat-eq">0</div>
+          <div class="stat-lbl">Stabilisations</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-restart">Seal New Dome</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

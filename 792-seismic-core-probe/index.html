@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Seismic Core Probe</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #060d1c;
+      --panel-bg: rgba(7, 17, 34, 0.84);
+      --panel-border: rgba(56, 208, 255, 0.45);
+      --cyan: #38d0ff;
+      --cyan-bright: #9beeff;
+      --amber: #ff9d2e;
+      --crimson: #ff3b30;
+      --gold: #ffd447;
+      --violet: #c56bff;
+      --text-main: #eef7ff;
+      --text-muted: #93b4d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .hud-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .hud-layer-badge {
+      display: inline-block;
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+    }
+
+    .meter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 155px;
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .meter-tag {
+      font-size: 11px;
+      font-weight: 700;
+      width: 38px;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .meter-track {
+      flex: 1;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 4px;
+      transition: width 0.08s linear;
+    }
+
+    #hull-fill {
+      background: linear-gradient(90deg, #21b8ff, #63f5ff);
+    }
+
+    #heat-fill {
+      background: linear-gradient(90deg, #38d0ff, #ff9d2e 65%, #ff2d20);
+      width: 0%;
+    }
+
+    .meter-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      width: 38px;
+      text-align: right;
+      color: var(--text-main);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-main);
+      background: rgba(11, 28, 56, 0.9);
+      border: 1px solid rgba(56, 208, 255, 0.65);
+      border-radius: 8px;
+      padding: 8px 13px;
+      min-height: 40px;
+      min-width: 44px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .hud-btn:hover {
+      background: rgba(24, 62, 114, 0.95);
+      border-color: var(--cyan-bright);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.accent {
+      background: linear-gradient(135deg, rgba(255, 157, 46, 0.92), rgba(235, 86, 22, 0.92));
+      border-color: #ffd447;
+      color: #091220;
+    }
+
+    .hud-btn.active-reel {
+      background: linear-gradient(135deg, rgba(56, 208, 255, 0.92), rgba(18, 128, 210, 0.92));
+      color: #06101f;
+      border-color: #ffffff;
+    }
+
+    /* Telemetry banner (for S-wave shadow / layer transition / surface dock alerts) */
+    #telemetry-toast {
+      position: fixed;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      max-width: calc(100vw - 48px);
+      text-align: center;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(7, 17, 34, 0.92);
+      border: 1px solid rgba(56, 208, 255, 0.75);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan-bright);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      z-index: 22;
+    }
+
+    #telemetry-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom bar: subtle wave legend & desktop hint */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .wave-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(56, 208, 255, 0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot-p { background: #4be8ff; box-shadow: 0 0 8px #4be8ff; }
+    .dot-s { background: #ff9d2e; box-shadow: 0 0 8px #ff9d2e; }
+    .dot-shadow { background: #c56bff; box-shadow: 0 0 8px #c56bff; }
+
+    /* Touch action buttons (shown on coarse pointer / touch) */
+    #touch-controls {
+      display: none;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    body.is-touch #touch-controls {
+      display: flex;
+    }
+
+    body.is-touch .desktop-only-hint {
+      display: none;
+    }
+
+    .touch-btn {
+      pointer-events: auto;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid var(--cyan);
+      background: rgba(8, 26, 52, 0.85);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(56, 208, 255, 0.25);
+      touch-action: none;
+    }
+
+    .touch-btn.pulse-btn {
+      width: 78px;
+      height: 78px;
+      border-color: var(--gold);
+      background: rgba(54, 24, 8, 0.86);
+      box-shadow: 0 4px 20px rgba(255, 157, 46, 0.4), inset 0 0 14px rgba(255, 212, 71, 0.3);
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      transform: scale(0.92);
+      background: rgba(56, 208, 255, 0.38);
+    }
+
+    /* Modal overlays (Title, Upgrades, Game Over, Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 22, 46, 0.45), rgba(4, 9, 20, 0.82));
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 100%);
+      max-height: calc(100dvh - 36px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(10, 24, 48, 0.95), rgba(16, 14, 30, 0.96));
+      border: 2px solid rgba(56, 208, 255, 0.65);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 32px rgba(56, 208, 255, 0.16);
+      text-align: center;
+    }
+
+    .title-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      background: linear-gradient(180deg, #ffffff 10%, #7be8ff 55%, #ffaa3b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 10px rgba(56, 208, 255, 0.35));
+    }
+
+    .modal-sub {
+      margin: 12px auto 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c7dff5;
+      max-width: 460px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin: 14px 0 20px;
+      text-align: left;
+    }
+
+    .ctrl-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(56, 208, 255, 0.28);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+
+    .ctrl-key {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .ctrl-desc {
+      font-size: 13px;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #06101f;
+      background: linear-gradient(135deg, #62efff, #ffb43b);
+      border: none;
+      border-radius: 10px;
+      padding: 13px 30px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(56, 208, 255, 0.4);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Upgrade Dock */
+    .upgrade-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .upgrade-bank {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      color: var(--gold);
+      background: rgba(255, 212, 71, 0.12);
+      border: 1px solid rgba(255, 212, 71, 0.45);
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+
+    .upgrade-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .upgrade-item {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(56, 208, 255, 0.32);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--cyan-bright);
+    }
+
+    .upgrade-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .upgrade-pips {
+      display: flex;
+      gap: 5px;
+    }
+
+    .pip {
+      height: 6px;
+      flex: 1;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .pip.filled {
+      background: linear-gradient(90deg, #38d0ff, #ffd447);
+    }
+
+    .upgrade-buy {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 10px;
+      min-height: 40px;
+      border-radius: 7px;
+      border: 1px solid var(--gold);
+      background: rgba(255, 180, 59, 0.18);
+      color: var(--gold);
+      cursor: pointer;
+    }
+
+    .upgrade-buy:hover:not(:disabled) {
+      background: rgba(255, 180, 59, 0.34);
+    }
+
+    .upgrade-buy:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text-muted);
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 14px 0 20px;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(56, 208, 255, 0.35);
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-width: 110px;
+    }
+
+    /* Compact phone landscape & narrow editor pane responsiveness */
+    @media (max-width: 860px) {
+      .hud-card {
+        padding: 5px 8px;
+      }
+      .hud-val {
+        font-size: 14px;
+      }
+      .meter-group {
+        min-width: 128px;
+      }
+      .wave-legend {
+        font-size: 11px;
+        gap: 8px;
+        padding: 5px 9px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 8px 12px;
+      }
+      .hud-card {
+        padding: 4px 8px;
+      }
+      .hud-label {
+        font-size: 10px;
+      }
+      .hud-val {
+        font-size: 13px;
+      }
+      .hud-btn {
+        min-height: 36px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 16px 18px;
+      }
+      .modal-sub {
+        margin: 8px auto 12px;
+        font-size: 13px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Active Gameplay HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-cluster">
+        <div class="hud-card">
+          <div class="hud-label">Depth &amp; Layer</div>
+          <div class="hud-val" id="hud-depth">0 km</div>
+          <div class="hud-layer-badge" id="hud-layer">SURFACE STATION</div>
+        </div>
+        <div class="hud-card meter-group">
+          <div class="meter-row">
+            <span class="meter-tag">HULL</span>
+            <div class="meter-track"><div class="meter-fill" id="hull-fill"></div></div>
+            <span class="meter-num" id="hull-num">100%</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-tag">HEAT</span>
+            <div class="meter-track"><div class="meter-fill" id="heat-fill"></div></div>
+            <span class="meter-num" id="heat-num">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div class="hud-card">
+          <div class="hud-label">Research Data</div>
+          <div class="hud-val" id="hud-data">0</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">Earth Mapped</div>
+          <div class="hud-val" id="hud-map">0%</div>
+        </div>
+        <button id="btn-upgrades" class="hud-btn accent hidden" type="button">Upgrades</button>
+        <button id="btn-reel" class="hud-btn" type="button" title="Reel to Surface (R)">Reel Up</button>
+        <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio (M)">SFX On</button>
+      </div>
+    </div>
+
+    <div id="telemetry-toast"></div>
+
+    <div id="hud-bottom" class="hidden">
+      <div class="wave-legend">
+        <span class="legend-item"><span class="dot dot-p"></span>P-Wave (Solid &amp; Liquid)</span>
+        <span class="legend-item"><span class="dot dot-s"></span>S-Wave (Solid Only)</span>
+        <span class="legend-item"><span class="dot dot-shadow"></span>Shadow Zone</span>
+        <span class="legend-item desktop-only-hint">| WASD/Arrows Move · Space Pulse (Hold: Shatter) · R Reel</span>
+      </div>
+      <div id="touch-controls">
+        <button id="touch-reel" class="touch-btn" type="button">REEL</button>
+        <button id="touch-pulse" class="touch-btn pulse-btn" type="button">PULSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay (transparent over live cutaway Earth world) -->
+  <div id="modal-title" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="title-kicker">Deep-Earth Geophysics Survey · 0 to 6,371 km</div>
+      <h1 class="modal-title">SEISMIC CORE PROBE</h1>
+      <p class="modal-sub">
+        Drills melted at 12 km. Pilot your seismic scanner down through Earth's crust, mantle, and liquid outer core—fire P- &amp; S-waves to map hidden strata and reach the crystalline inner core.
+      </p>
+      <div class="controls-grid" id="title-controls">
+        <div class="ctrl-box">
+          <div class="ctrl-key" id="ctrl-move-key">WASD / ARROWS</div>
+          <div class="ctrl-desc">Pilot probe down &amp; laterally</div>
+        </div>
+        <div class="ctrl-box">
+          <div class="ctrl-key" id="ctrl-pulse-key">SPACE / CLICK</div>
+          <div class="ctrl-desc">Tap: Seismic Scan · Hold: Shatter Rock</div>
+        </div>
+        <div class="ctrl-box">
+          <div class="ctrl-key" id="ctrl-reel-key">R KEY / REEL UP</div>
+          <div class="ctrl-desc">Ascend to Surface to repair &amp; upgrade</div>
+        </div>
+      </div>
+      <button id="btn-start" class="cta-btn" type="button">LAUNCH PROBE</button>
+    </div>
+  </div>
+
+  <!-- Surface Station Upgrade Dock -->
+  <div id="modal-upgrades" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="upgrade-header">
+        <div>
+          <div class="title-kicker" style="text-align:left;margin-bottom:2px;">Borehole Station Alpha · 0 km</div>
+          <h2 style="margin:0;font-size:24px;text-align:left;color:#eef7ff;">SURFACE UPGRADE DOCK</h2>
+        </div>
+        <div class="upgrade-bank" id="upgrade-bank-val">DATA: 0</div>
+      </div>
+      <div class="upgrade-list" id="upgrade-list"></div>
+      <button id="btn-close-upgrades" class="cta-btn" type="button">RESUME DIVE</button>
+    </div>
+  </div>
+
+  <!-- Hull Breach / Game Over Modal -->
+  <div id="modal-gameover" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="title-kicker" style="color:var(--crimson);">Thermal &amp; Pressure Failure</div>
+      <h2 class="modal-title" style="font-size:34px;">HULL BREACHED</h2>
+      <p class="modal-sub" id="gameover-reason">
+        Extreme deep-Earth heat overwhelmed the probe hull. Unbanked field data was lost, but your surface upgrades and banked survey map remain intact.
+      </p>
+      <div class="stats-row">
+        <div class="stat-pill"><div class="hud-label">Max Depth</div><div class="hud-val" id="go-depth">0 km</div></div>
+        <div class="stat-pill"><div class="hud-label">Earth Mapped</div><div class="hud-val" id="go-map">0%</div></div>
+        <div class="stat-pill"><div class="hud-label">Banked Data</div><div class="hud-val" id="go-data">0</div></div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-redeploy" class="cta-btn" type="button">REDEPLOY AT SURFACE</button>
+        <button id="btn-new-survey" class="hud-btn" type="button">NEW SURVEY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mission Complete / 100% Mapped Modal -->
+  <div id="modal-victory" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="title-kicker" style="color:var(--gold);">Planetary Ultrasound Complete</div>
+      <h2 class="modal-title" style="font-size:36px;">INNER CORE MAPPED!</h2>
+      <p class="modal-sub">
+        You imaged Earth from sapphire crust to the 6,371 km solid iron-nickel inner core, charting P-wave refractions and the Liquid Outer Core S-wave shadow zone.
+      </p>
+      <div class="stats-row">
+        <div class="stat-pill"><div class="hud-label">Depth Reached</div><div class="hud-val" id="vic-depth">6,371 km</div></div>
+        <div class="stat-pill"><div class="hud-label">Total Data</div><div class="hud-val" id="vic-data">0</div></div>
+        <div class="stat-pill"><div class="hud-label">Features Mapped</div><div class="hud-val" id="vic-nodes">25/25</div></div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-keep-exploring" class="cta-btn" type="button">KEEP EXPLORING</button>
+        <button id="btn-restart-victory" class="hud-btn" type="button">NEW SURVEY</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

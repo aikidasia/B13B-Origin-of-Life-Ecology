@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Rogue Swell Forecaster</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-abyss: #030912;
+      --bg-panel: rgba(5, 14, 26, 0.94);
+      --border-cyan: rgba(34, 211, 238, 0.28);
+      --border-bright: rgba(34, 211, 238, 0.65);
+      --cyan: #22d3ee;
+      --teal: #14b8a6;
+      --emerald: #34d399;
+      --amber: #f59e0b;
+      --crimson: #ff2e55;
+      --text-main: #e0f2fe;
+      --text-dim: #7dd3fc;
+      --text-muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-abyss);
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* Main responsive shell: Desktop = Tank (left) + Console (right) */
+    #app-shell {
+      display: grid;
+      grid-template-columns: 1fr 296px;
+      grid-template-rows: 100dvh;
+      width: 100vw;
+      height: 100dvh;
+      position: relative;
+    }
+
+    /* Live Ocean Wave Tank stage */
+    #tank-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030912;
+    }
+
+    #wave-tank {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Top HUD strip floating cleanly inside top of tank */
+    #top-hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 14px 10px 64px; /* Left inset clears host Play button on mobile/embed */
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: rgba(4, 12, 22, 0.86);
+      border: 1px solid var(--border-cyan);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+
+    .hud-pill.zone {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      color: var(--cyan);
+      border-color: rgba(34, 211, 238, 0.45);
+    }
+
+    .hud-pill.funding {
+      color: var(--emerald);
+    }
+
+    .hud-btn {
+      background: rgba(6, 18, 32, 0.9);
+      border: 1px solid var(--border-cyan);
+      border-radius: 4px;
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 32px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(14, 116, 144, 0.35);
+      outline: none;
+    }
+
+    .hud-btn.active {
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .hud-btn.muted {
+      color: var(--text-muted);
+      border-color: rgba(100, 116, 139, 0.4);
+    }
+
+    /* Storm Surge Alert Banner */
+    #storm-surge-banner {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(120, 45, 5, 0.92);
+      border: 1px solid #fbbf24;
+      color: #fef3c7;
+      padding: 6px 14px;
+      border-radius: 4px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 12;
+      white-space: nowrap;
+    }
+
+    #storm-surge-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 1-line bottom hint inside tank */
+    #control-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 12px;
+      background: rgba(4, 11, 20, 0.78);
+      border: 1px solid rgba(34, 211, 238, 0.18);
+      border-radius: 3px;
+      padding: 4px 9px;
+      font-size: 11px;
+      color: rgba(186, 230, 253, 0.85);
+      pointer-events: none;
+      z-index: 9;
+      max-width: calc(100% - 210px);
+    }
+
+    /* Oscilloscope Instrument Console (Right panel on desktop) */
+    #oscilloscope-console {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-cyan);
+      padding: 14px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      z-index: 15;
+    }
+
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(34, 211, 238, 0.2);
+      padding-bottom: 8px;
+    }
+
+    .console-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 3px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(6, 22, 38, 0.9);
+    }
+
+    .sync-badge.locked {
+      color: var(--emerald);
+      border-color: var(--emerald);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
+    }
+    .sync-badge.partial {
+      color: var(--amber);
+      border-color: var(--amber);
+    }
+    .sync-badge.low {
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.55);
+    }
+
+    /* Live Oscilloscope CRT Monitor */
+    .scope-frame {
+      position: relative;
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      border-radius: 4px;
+      background: #020810;
+      height: 84px;
+      overflow: hidden;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.75);
+    }
+
+    #oscilloscope-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Rogue-Wave Probability Meter */
+    .meter-block {
+      background: rgba(4, 12, 22, 0.8);
+      border: 1px solid rgba(34, 211, 238, 0.2);
+      border-radius: 4px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11px;
+    }
+
+    .meter-label {
+      color: var(--text-dim);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .meter-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    #hud-rogue-prob {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    #hud-max-wave {
+      font-size: 11px;
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .prob-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid rgba(34, 211, 238, 0.2);
+    }
+
+    .prob-fill {
+      height: 100%;
+      width: 30%;
+      transition: width 0.12s linear, background-color 0.2s;
+    }
+    .prob-fill.low { background: var(--emerald); }
+    .prob-fill.elevated { background: var(--amber); }
+    .prob-fill.critical {
+      background: var(--crimson);
+      box-shadow: 0 0 10px rgba(255, 46, 85, 0.7);
+    }
+
+    /* Tuning Sliders */
+    .dials-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dial-row {
+      background: rgba(4, 13, 24, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.22);
+      border-radius: 4px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .dial-row.locked {
+      border-color: rgba(52, 211, 153, 0.72);
+      box-shadow: inset 0 0 10px rgba(52, 211, 153, 0.12);
+    }
+
+    .dial-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .dial-name {
+      color: var(--text-dim);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .dial-row.locked .dial-name {
+      color: var(--emerald);
+    }
+
+    .dial-value {
+      font-weight: 700;
+      color: #fff;
+      font-size: 12px;
+    }
+
+    input[type='range'].scope-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 24px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type='range'].scope-slider::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, rgba(14, 116, 144, 0.5), rgba(34, 211, 238, 0.75));
+      border: 1px solid rgba(34, 211, 238, 0.25);
+    }
+
+    input[type='range'].scope-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #06182a;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.65);
+      margin-top: -7px;
+    }
+
+    .dial-row.locked input[type='range'].scope-slider::-webkit-slider-thumb {
+      border-color: var(--emerald);
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.8);
+    }
+
+    /* Convoy Vessel Selector */
+    .convoy-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: auto;
+    }
+
+    .convoy-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    #ship-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ship-tab {
+      flex: 1 1 auto;
+      min-height: 32px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(6, 16, 28, 0.9);
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ship-tab.selected {
+      border-color: var(--ship-color, var(--cyan));
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+      color: #fff;
+    }
+
+    .ship-tab.arrived {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      opacity: 0.75;
+    }
+
+    /* Full-screen diegetic overlays (Title / Zone Clear / Hull Fracture / Victory) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(2, 7, 15, 0.68);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+      transition: opacity 0.2s;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(470px, 94vw);
+      background: rgba(5, 14, 26, 0.96);
+      border: 1px solid var(--border-bright);
+      border-radius: 6px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 28px rgba(34, 211, 238, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-card.danger {
+      border-color: rgba(255, 46, 85, 0.85);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.78), 0 0 32px rgba(255, 46, 85, 0.25);
+    }
+
+    .modal-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--teal);
+    }
+
+    .modal-card.danger .modal-eyebrow {
+      color: #ff6b8b;
+    }
+
+    .modal-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 32px;
+      line-height: 1.08;
+      letter-spacing: 0.04em;
+      color: #f0f9ff;
+      text-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+    }
+
+    .modal-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #bae6fd;
+    }
+
+    .modal-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(3, 9, 18, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.22);
+      border-radius: 4px;
+      padding: 12px 14px;
+      font-size: 12px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stat-row.total {
+      border-top: 1px solid rgba(34, 211, 238, 0.22);
+      padding-top: 7px;
+      margin-top: 2px;
+      font-weight: 700;
+      color: var(--emerald);
+      font-size: 14px;
+    }
+
+    .cta-btn {
+      margin-top: 4px;
+      padding: 13px 20px;
+      min-height: 46px;
+      border-radius: 4px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(180deg, rgba(14, 116, 144, 0.85), rgba(8, 74, 102, 0.92));
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.3);
+      transition: transform 0.1s, box-shadow 0.15s, background 0.15s;
+    }
+
+    .cta-btn:hover, .cta-btn:focus-visible {
+      background: linear-gradient(180deg, rgba(6, 182, 212, 0.95), rgba(14, 116, 144, 0.95));
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.55);
+      outline: none;
+    }
+
+    .cta-btn:active {
+      transform: scale(0.985);
+    }
+
+    .cta-btn.danger {
+      border-color: var(--crimson);
+      background: linear-gradient(180deg, rgba(190, 18, 60, 0.9), rgba(136, 19, 55, 0.95));
+      box-shadow: 0 0 18px rgba(255, 46, 85, 0.4);
+    }
+
+    /* Vessel Telemetry & Hull Integrity card (desktop console) */
+    .vessel-telemetry {
+      background: rgba(4, 12, 22, 0.82);
+      border: 1px solid rgba(34, 211, 238, 0.2);
+      border-radius: 4px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .telemetry-sub {
+      font-size: 10px;
+      line-height: 1.45;
+      color: rgba(186, 230, 253, 0.78);
+    }
+
+    /* Mobile Landscape / Compact Editor Pane Layout (<= 880px width or <= 460px height) */
+    @media (max-width: 880px), (max-height: 460px) {
+      .vessel-telemetry {
+        display: none;
+      }
+      #app-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 118px;
+      }
+
+      #top-hud {
+        padding: 8px 10px 6px 58px;
+      }
+
+      .hud-pill {
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      .hud-pill.zone {
+        font-size: 12px;
+      }
+
+      #control-hint {
+        display: none;
+      }
+
+      #oscilloscope-console {
+        border-left: none;
+        border-top: 1px solid var(--border-cyan);
+        padding: 6px 10px;
+        display: grid;
+        grid-template-columns: 168px 1fr 112px;
+        grid-template-rows: 1fr;
+        align-items: center;
+        gap: 8px;
+        overflow: hidden;
+      }
+
+      .console-header {
+        display: none;
+      }
+
+      .scope-frame {
+        height: 68px;
+      }
+
+      .meter-block {
+        display: none;
+      }
+
+      .dials-group {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      .dial-row {
+        padding: 5px 7px;
+        gap: 2px;
+      }
+
+      .dial-head {
+        font-size: 10px;
+      }
+      .dial-value {
+        font-size: 10px;
+      }
+
+      .convoy-block {
+        margin-top: 0;
+        gap: 4px;
+      }
+
+      .convoy-label {
+        font-size: 9px;
+      }
+
+      .ship-tab {
+        min-height: 26px;
+        font-size: 10px;
+        padding: 2px 5px;
+      }
+
+      .modal-card {
+        padding: 16px 18px;
+        gap: 10px;
+      }
+
+      .modal-title {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Live 2D Ocean-Surface Wave Tank -->
+    <main id="tank-stage">
+      <canvas id="wave-tank"></canvas>
+
+      <!-- Top Compact Status Bar -->
+      <header id="top-hud">
+        <div class="hud-group">
+          <div id="hud-zone-badge" class="hud-pill zone">ZONE 01 · AGULHAS FRINGE</div>
+          <div id="hud-convoy-count" class="hud-pill">0/1 SAFE</div>
+          <div id="hud-funding" class="hud-pill funding">$0</div>
+        </div>
+        <div class="hud-group">
+          <button id="btn-speed" class="hud-btn" type="button" title="Toggle 0.5x Slow Motion (Space)">1.0×</button>
+          <button id="btn-reset-route" class="hud-btn" type="button" title="Straighten Active Route">RESET</button>
+          <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio (M)">AUDIO</button>
+        </div>
+      </header>
+
+      <!-- Storm Surge Mid-Mission Alert -->
+      <div id="storm-surge-banner">⚡ STORM SURGE — WIND &amp; SWELL BANDS SHIFTING · RE-SYNC SCOPE</div>
+
+      <!-- Concise 1-line Control Hint -->
+      <div id="control-hint">Drag waypoints or click sea to steer · Tune FREQ / CURR / PHASE to expose 30m rogue peaks</div>
+    </main>
+
+    <!-- Oscilloscope Instrument Console -->
+    <aside id="oscilloscope-console">
+      <div class="console-header">
+        <span class="console-title">OSCILLOSCOPE</span>
+        <span id="hud-sync-badge" class="sync-badge partial">SYNC 50%</span>
+      </div>
+
+      <div class="scope-frame">
+        <canvas id="oscilloscope-canvas"></canvas>
+      </div>
+
+      <div class="meter-block">
+        <div class="meter-top">
+          <span class="meter-label">ROGUE WAVE RISK</span>
+          <div class="meter-readout">
+            <span id="hud-rogue-prob">24%</span>
+            <span id="hud-max-wave">PEAK 18.4m</span>
+          </div>
+        </div>
+        <div class="prob-track">
+          <div id="hud-rogue-bar" class="prob-fill low"></div>
+        </div>
+      </div>
+
+      <div class="dials-group">
+        <div id="row-freq" class="dial-row">
+          <div class="dial-head">
+            <span class="dial-name">SWELL FREQ</span>
+            <span id="val-freq" class="dial-value">0.10 Hz</span>
+          </div>
+          <input id="dial-freq" class="scope-slider" type="range" min="0.06" max="0.24" step="0.005" value="0.10" aria-label="Swell Frequency">
+        </div>
+
+        <div id="row-curr" class="dial-row">
+          <div class="dial-head">
+            <span class="dial-name">OPPOSING CURR</span>
+            <span id="val-curr" class="dial-value">2.1 kt</span>
+          </div>
+          <input id="dial-curr" class="scope-slider" type="range" min="0.0" max="6.0" step="0.1" value="2.1" aria-label="Opposing Current Speed">
+        </div>
+
+        <div id="row-phase" class="dial-row">
+          <div class="dial-head">
+            <span class="dial-name">PHASE ANGLE</span>
+            <span id="val-phase" class="dial-value">65°</span>
+          </div>
+          <input id="dial-phase" class="scope-slider" type="range" min="0" max="360" step="5" value="65" aria-label="Crossing Phase Angle">
+        </div>
+      </div>
+
+      <div class="vessel-telemetry">
+        <div class="meter-top">
+          <span class="meter-label">HULL STRESS</span>
+          <span id="hud-hull-stress" class="dial-value">0%</span>
+        </div>
+        <div class="prob-track">
+          <div id="hud-stress-bar" class="prob-fill low" style="width: 0%"></div>
+        </div>
+        <div id="hud-zone-sub" class="telemetry-sub">Opposing current shears dual swells into localized 30m peaks</div>
+      </div>
+
+      <div class="convoy-block">
+        <span class="convoy-label">ACTIVE VESSEL</span>
+        <div id="ship-tabs"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Title Overlay over Live Animated Wave Tank -->
+  <section id="overlay-title" class="overlay">
+    <div class="modal-card">
+      <div class="modal-eyebrow">MARINE PHYSICS · WAVE INTERFERENCE TELEMETRY</div>
+      <h1 class="modal-title">ROGUE SWELL FORECASTER</h1>
+      <p class="modal-desc">
+        Crossing ocean swells and opposing currents focus energy into sudden 30-meter rogue waves.
+        Align your oscilloscope dials to buoy telemetry to reveal convergence zones, then drag vessel waypoints safely to port.
+      </p>
+      <button id="btn-start" class="cta-btn" type="button">LAUNCH FORECAST</button>
+    </div>
+  </section>
+
+  <!-- Zone Clear Overlay -->
+  <section id="overlay-zone-clear" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">SAFE ARRIVAL CONFIRMED</div>
+      <h2 id="clear-title" class="modal-title">ZONE 01 CLEARED</h2>
+      <div class="modal-stats">
+        <div class="stat-row"><span>Cargo Delivery</span><span id="clear-cargo">+$2,500</span></div>
+        <div class="stat-row"><span>Low Hull-Stress Bonus</span><span id="clear-stress">+$1,000</span></div>
+        <div class="stat-row"><span>Oscilloscope Sync Bonus</span><span id="clear-sync">+$1,200</span></div>
+        <div class="stat-row total"><span>Total Research Funding</span><span id="clear-total">$4,700</span></div>
+      </div>
+      <button id="btn-next-zone" class="cta-btn" type="button">NEXT OCEAN ZONE</button>
+    </div>
+  </section>
+
+  <!-- Hull Fracture Overlay -->
+  <section id="overlay-fracture" class="overlay hidden">
+    <div class="modal-card danger">
+      <div class="modal-eyebrow">STRUCTURAL INTEGRITY FAILURE</div>
+      <h2 class="modal-title">HULL FRACTURE</h2>
+      <p id="fracture-desc" class="modal-desc">Vessel suffered catastrophic stress in a 30m rogue wave peak.</p>
+      <button id="btn-retry" class="cta-btn danger" type="button">INSTANT RETRY ZONE</button>
+    </div>
+  </section>
+
+  <!-- Campaign Complete Overlay -->
+  <section id="overlay-victory" class="overlay hidden">
+    <div class="modal-card">
+      <div class="modal-eyebrow">ALL 5 OCEAN ZONES CHARTED</div>
+      <h2 class="modal-title">FORECAST MASTERED</h2>
+      <p class="modal-desc">
+        Every cargo convoy cleared the world's most hazardous rogue-wave corridors without a single hull loss.
+      </p>
+      <div class="modal-stats">
+        <div class="stat-row"><span>Campaign Funding</span><span id="victory-funding">$0</span></div>
+        <div class="stat-row total"><span>All-Time Best Funding</span><span id="victory-best">$0</span></div>
+      </div>
+      <button id="btn-play-again" class="cta-btn" type="button">NEW FORECAST CAMPAIGN</button>
+    </div>
+  </section>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

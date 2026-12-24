@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Micron to Biosphere</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #071120;
+      --panel-plate: rgba(9, 20, 38, 0.88);
+      --panel-border: rgba(82, 224, 245, 0.34);
+      --cyan: #38e8ff;
+      --emerald: #34e89e;
+      --amber: #ffb84d;
+      --coral: #ff5678;
+      --violet: #a77bff;
+      --text-main: #f2f8ff;
+      --text-muted: #98b4d0;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Varela Round', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HUD Overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top Stack (Top Bar + Grace Banner / Context Tip) */
+    #top-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    /* Top Telemetry Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      padding-left: 52px; /* Safe clearance for host top-left Play menu on phones */
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: var(--panel-plate);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-value.synergy {
+      color: var(--emerald);
+      text-shadow: 0 0 10px rgba(52, 232, 158, 0.6);
+    }
+
+    .mode-badge {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 232, 255, 0.16);
+      border: 1px solid rgba(56, 232, 255, 0.55);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    .mode-badge.petri {
+      background: rgba(52, 232, 158, 0.18);
+      border-color: rgba(52, 232, 158, 0.65);
+      color: var(--emerald);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-plate);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(20, 46, 78, 0.94);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-btn.accent {
+      background: linear-gradient(135deg, #12b886, #20c997);
+      border-color: #63e6be;
+      color: #041c17;
+    }
+
+    /* Grace Window Alert Banner */
+    #grace-banner {
+      pointer-events: auto;
+      align-self: center;
+      margin-top: 6px;
+      background: rgba(38, 12, 28, 0.94);
+      border: 2px solid var(--coral);
+      border-radius: 16px;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 0 28px rgba(255, 86, 120, 0.45);
+      animation: pulseBorder 0.9s infinite alternate;
+    }
+
+    @keyframes pulseBorder {
+      from { border-color: #ff5678; box-shadow: 0 0 18px rgba(255, 86, 120, 0.4); }
+      to { border-color: #ffb84d; box-shadow: 0 0 30px rgba(255, 184, 77, 0.65); }
+    }
+
+    #grace-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    #grace-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffd166;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    #grace-sub {
+      font-size: 13px;
+      color: #ffe3ea;
+    }
+
+    #grace-zoom-btn {
+      min-height: 40px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #ff5678, #ffb84d);
+      color: #1a0610;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Context Hint Strip (shows when zoomed into a scale or in Petri Dish) */
+    #context-tip {
+      align-self: center;
+      margin-top: 6px;
+      background: rgba(8, 22, 42, 0.88);
+      border: 1px solid rgba(56, 232, 255, 0.35);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 13px;
+      color: #d7ecff;
+      text-align: center;
+      max-width: 92vw;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Bottom Scale Navigation Dock */
+    #bottom-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .scale-btn {
+      pointer-events: auto;
+      min-height: 44px;
+      min-width: 112px;
+      padding: 6px 12px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(130, 175, 220, 0.28);
+      background: var(--panel-plate);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .scale-btn:hover, .scale-btn:focus-visible {
+      border-color: var(--cyan);
+      outline: none;
+    }
+
+    .scale-btn.active {
+      border-color: var(--cyan);
+      background: rgba(18, 52, 86, 0.94);
+      box-shadow: 0 0 16px rgba(56, 232, 255, 0.32);
+    }
+
+    .scale-btn.critical {
+      border-color: var(--coral);
+      background: rgba(64, 16, 34, 0.92);
+      animation: pulseBorder 0.7s infinite alternate;
+    }
+
+    .scale-btn-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .scale-key {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--cyan);
+    }
+
+    .scale-bar-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .scale-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--emerald);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    /* Fullscreen Modal Overlays (Title & Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(7, 22, 44, 0.72), rgba(4, 10, 22, 0.88));
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(640px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(10, 22, 42, 0.94);
+      border: 2px solid rgba(56, 232, 255, 0.45);
+      border-radius: 24px;
+      padding: 24px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 40px rgba(56, 232, 255, 0.14);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.05;
+      letter-spacing: 0.03em;
+      background: linear-gradient(90deg, #38e8ff, #34e89e, #ffb84d);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c8def5;
+    }
+
+    .scale-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      text-align: left;
+    }
+
+    .scale-chip {
+      background: rgba(16, 36, 66, 0.76);
+      border: 1px solid rgba(110, 185, 240, 0.25);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .scale-chip strong {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .scale-chip span {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .btn-primary {
+      min-height: 48px;
+      padding: 12px 26px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #22d3ee, #34e89e);
+      color: #041824;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(34, 211, 238, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover, .btn-primary:focus-visible {
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      min-height: 48px;
+      padding: 12px 20px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(52, 232, 158, 0.55);
+      background: rgba(12, 44, 46, 0.78);
+      color: #9ff7d4;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .btn-secondary:hover, .btn-secondary:focus-visible {
+      background: rgba(18, 66, 66, 0.9);
+      outline: none;
+    }
+
+    .best-strip {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .summary-box {
+      background: rgba(16, 36, 66, 0.8);
+      border: 1px solid rgba(110, 185, 240, 0.25);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .summary-box .stat-value {
+      font-size: 20px;
+      margin-top: 3px;
+    }
+
+    /* Compact Phone Landscape Adjustments (844x390) */
+    @media (max-height: 480px), (max-width: 760px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .hud-pill {
+        padding: 4px 9px;
+        gap: 8px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .scale-btn {
+        min-width: 86px;
+        min-height: 44px;
+        padding: 4px 8px;
+      }
+      .scale-btn-row {
+        font-size: 11px;
+      }
+      .scale-key {
+        display: none;
+      }
+      #context-tip {
+        font-size: 12px;
+        padding: 3px 12px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .scale-preview-grid {
+        gap: 6px;
+      }
+      .scale-chip {
+        padding: 6px 9px;
+      }
+      .scale-chip > span {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <div id="top-stack">
+      <!-- Top HUD -->
+      <div id="top-bar" class="hud-hidden">
+        <div class="hud-pill">
+          <span id="mode-badge" class="mode-badge">BIOSPHERE</span>
+          <div class="stat-block">
+            <span class="stat-label">Harmony</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Stability</span>
+            <span id="hud-stability" class="stat-value">100%</span>
+          </div>
+          <div class="stat-block">
+            <span class="stat-label">Time</span>
+            <span id="hud-time" class="stat-value">00:00</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-launch-biosphere" class="icon-btn accent hud-hidden" type="button">Launch Biosphere</button>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">SFX ON</button>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause">PAUSE</button>
+        </div>
+      </div>
+
+      <!-- Grace Window Alert -->
+      <div id="grace-banner" class="hud-hidden">
+        <div id="grace-text">
+          <span id="grace-title">GRACE WINDOW ACTIVE — 7.0s</span>
+          <span id="grace-sub">Micro-system critical! Patch before biosphere collapse.</span>
+        </div>
+        <button id="grace-zoom-btn" type="button">ZOOM TO CRITICAL</button>
+      </div>
+
+      <!-- Contextual Scale Action Tip -->
+      <div id="context-tip" class="hud-hidden"></div>
+    </div>
+
+    <!-- Bottom Zoom Navigation Dock -->
+    <div id="bottom-dock" class="hud-hidden">
+      <button class="scale-btn active" data-view="overview" type="button">
+        <div class="scale-btn-row"><span>4-Scale Grid</span><span class="scale-key">0</span></div>
+        <div class="scale-bar-track"><div id="bar-overview" class="scale-bar-fill"></div></div>
+      </button>
+      <button class="scale-btn" data-view="cell" type="button">
+        <div class="scale-btn-row"><span>1. Cell</span><span class="scale-key">1</span></div>
+        <div class="scale-bar-track"><div id="bar-cell" class="scale-bar-fill"></div></div>
+      </button>
+      <button class="scale-btn" data-view="ant" type="button">
+        <div class="scale-btn-row"><span>2. Colony</span><span class="scale-key">2</span></div>
+        <div class="scale-bar-track"><div id="bar-ant" class="scale-bar-fill"></div></div>
+      </button>
+      <button class="scale-btn" data-view="forest" type="button">
+        <div class="scale-btn-row"><span>3. Forest</span><span class="scale-key">3</span></div>
+        <div class="scale-bar-track"><div id="bar-forest" class="scale-bar-fill"></div></div>
+      </button>
+      <button class="scale-btn" data-view="earth" type="button">
+        <div class="scale-btn-row"><span>4. Earth</span><span class="scale-key">4</span></div>
+        <div class="scale-bar-track"><div id="bar-earth" class="scale-bar-fill"></div></div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Overlay (over live animated 4-scale biosphere) -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="title-eyebrow">10⁻⁶ m → 10⁷ m • Multi-Scale Systems Biology</div>
+      <h1 class="game-title">MICRON TO BIOSPHERE</h1>
+      <p class="title-sub">
+        Zoom across four living orders of magnitude. Unresolved micro-toxins ripple upward from cell to planet—keep homeostasis alive across every scale.
+      </p>
+      <div class="scale-preview-grid">
+        <div class="scale-chip">
+          <strong><span>1. Host Cell</span><span style="color:#38e8ff">10⁻⁶ m</span></strong>
+          <span>Tap or drag macrophages to engulf invading pathogens.</span>
+        </div>
+        <div class="scale-chip">
+          <strong><span>2. Ant Colony</span><span style="color:#ffb84d">10⁻² m</span></strong>
+          <span>Harvest leaves for fungus gardens &amp; clear toxic waste.</span>
+        </div>
+        <div class="scale-chip">
+          <strong><span>3. Forest Web</span><span style="color:#34e89e">10² m</span></strong>
+          <span>Route mycorrhizal nutrients from sunlit to stressed trees.</span>
+        </div>
+        <div class="scale-chip">
+          <strong><span>4. Climate Engine</span><span style="color:#a77bff">10⁷ m</span></strong>
+          <span>Scrub carbon plumes &amp; guide clouds for albedo cooling.</span>
+        </div>
+      </div>
+      <div id="title-best" class="best-strip"></div>
+      <div class="cta-row">
+        <button id="btn-start-biosphere" class="btn-primary" type="button" disabled>Start Biosphere</button>
+        <button id="btn-start-petri" class="btn-secondary" type="button" disabled>Warmup Culture (Petri Dish)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="modal-backdrop hud-hidden">
+    <div class="modal-card">
+      <div class="title-eyebrow" style="color:#ff5678">CASCADE COLLAPSE</div>
+      <h2 class="game-title" style="font-size:clamp(26px,4.2vw,40px)">BIOSPHERE DISRUPTED</h2>
+      <p id="gameover-reason" class="title-sub">A critical scale lost homeostasis.</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div class="stat-label">Harmony Score</div>
+          <div id="go-score" class="stat-value">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Survived</div>
+          <div id="go-time" class="stat-value">00:00</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-label">Best Score</div>
+          <div id="go-best" class="stat-value" style="color:#ffb84d">0</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-retry" class="btn-primary" type="button">Play Again</button>
+        <button id="btn-go-petri" class="btn-secondary" type="button">Practice in Petri Dish</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

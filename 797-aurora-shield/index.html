@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Aurora Shield — Polar-Night Magnetosphere Observatory</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #040712;
+      --panel-bg: rgba(7, 15, 34, 0.78);
+      --panel-border: rgba(43, 228, 255, 0.28);
+      --cyan: #2be4ff;
+      --emerald: #18f2a2;
+      --crimson: #ff3b6b;
+      --violet: #c04dff;
+      --amber: #ffbe3d;
+      --text-main: #eaf6ff;
+      --text-muted: #93b7d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'SpaceMono', monospace;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------------- Title & End Overlays ---------------- */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at 55% 40%, rgba(10, 25, 52, 0.35), rgba(4, 7, 18, 0.78));
+    }
+
+    .title-card, .end-card {
+      width: min(560px, 94vw);
+      padding: 28px 28px 24px;
+      border-radius: 16px;
+      background: rgba(6, 13, 30, 0.84);
+      border: 1px solid rgba(43, 228, 255, 0.38);
+      box-shadow: 0 0 42px rgba(24, 242, 162, 0.14), 0 18px 48px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(10px);
+      text-align: center;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(34px, 6vw, 52px);
+      line-height: 1.05;
+      letter-spacing: 0.06em;
+      background: linear-gradient(95deg, #2be4ff 0%, #18f2a2 48%, #c04dff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 28px rgba(24, 242, 162, 0.25);
+    }
+
+    .title-desc {
+      margin: 12px auto 18px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-muted);
+      max-width: 470px;
+    }
+
+    .species-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0 0 20px;
+    }
+    .legend-chip {
+      padding: 8px 5px;
+      border-radius: 10px;
+      background: rgba(12, 24, 48, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 10px;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+    .legend-chip strong {
+      display: block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+    .legend-chip.c-crimson { border-color: rgba(255, 59, 107, 0.55); }
+    .legend-chip.c-crimson strong { color: var(--crimson); }
+    .legend-chip.c-emerald { border-color: rgba(24, 242, 162, 0.55); }
+    .legend-chip.c-emerald strong { color: var(--emerald); }
+    .legend-chip.c-violet { border-color: rgba(192, 77, 255, 0.55); }
+    .legend-chip.c-violet strong { color: var(--violet); }
+
+    .cta-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary, .btn-secondary {
+      min-height: 46px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .btn-primary {
+      border: 1px solid var(--emerald);
+      background: linear-gradient(135deg, rgba(24, 242, 162, 0.28), rgba(43, 228, 255, 0.24));
+      color: #ffffff;
+      box-shadow: 0 0 22px rgba(24, 242, 162, 0.28);
+    }
+    .btn-primary:hover, .btn-primary:focus-visible {
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(24, 242, 162, 0.5);
+    }
+    .btn-secondary {
+      border: 1px solid rgba(43, 228, 255, 0.45);
+      background: rgba(11, 24, 48, 0.72);
+      color: var(--cyan);
+    }
+    .btn-secondary:hover, .btn-secondary:focus-visible {
+      background: rgba(43, 228, 255, 0.18);
+    }
+
+    .control-hint {
+      margin-top: 14px;
+      font-size: 11px;
+      color: rgba(173, 206, 232, 0.78);
+    }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 18px 0 22px;
+    }
+    .stat-box {
+      padding: 10px 6px;
+      border-radius: 10px;
+      background: rgba(10, 22, 46, 0.75);
+      border: 1px solid rgba(43, 228, 255, 0.22);
+    }
+    .stat-box span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .stat-box strong {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      color: #fff;
+    }
+
+    /* ---------------- Live HUD Overlay ---------------- */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+               max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-mission-box {
+      max-width: 390px;
+      padding-left: 14px;
+    }
+    .hud-shift-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .shift-badge {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(43, 228, 255, 0.14);
+      border: 1px solid rgba(43, 228, 255, 0.35);
+    }
+    .hud-objective {
+      font-size: 12px;
+      color: var(--text-main);
+      line-height: 1.3;
+    }
+
+    .hud-meters {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .meter-col {
+      min-width: 118px;
+    }
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .meter-head strong {
+      color: var(--text-main);
+    }
+    .meter-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      transition: width 0.12s linear;
+    }
+    .meter-fill.shield {
+      background: linear-gradient(90deg, #2be4ff, #18f2a2);
+      box-shadow: 0 0 10px rgba(43, 228, 255, 0.6);
+    }
+    .meter-fill.shield.is-low {
+      background: linear-gradient(90deg, #ff3b6b, #ff8f3b);
+      box-shadow: 0 0 12px rgba(255, 59, 107, 0.75);
+    }
+    .meter-fill.harmony {
+      background: linear-gradient(90deg, #18f2a2, #c04dff);
+      box-shadow: 0 0 10px rgba(192, 77, 255, 0.55);
+    }
+    .score-block {
+      text-align: right;
+      min-width: 68px;
+    }
+    .score-block span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .score-block strong {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 20px;
+      color: var(--emerald);
+    }
+
+    .hud-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .btn-mini {
+      pointer-events: auto;
+      min-height: 36px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(43, 228, 255, 0.35);
+      background: rgba(8, 17, 38, 0.8);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+    .btn-mini:hover {
+      background: rgba(43, 228, 255, 0.18);
+    }
+    .btn-mini.is-muted {
+      color: var(--text-muted);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Mid-top alerts */
+    .hud-alerts {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .shift-banner {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      color: #ffffff;
+      padding: 6px 18px;
+      border-radius: 999px;
+      background: rgba(8, 22, 46, 0.82);
+      border: 1px solid rgba(24, 242, 162, 0.55);
+      box-shadow: 0 0 22px rgba(24, 242, 162, 0.28);
+    }
+    .event-pill {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(10, 18, 38, 0.86);
+      border: 1px solid var(--cyan);
+      color: #ffffff;
+    }
+    .event-pill.is-substorm {
+      border-color: var(--amber);
+      color: var(--amber);
+      box-shadow: 0 0 18px rgba(255, 190, 61, 0.35);
+    }
+    .event-pill.is-echo {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 18px rgba(43, 228, 255, 0.35);
+    }
+    .event-pill.is-density {
+      border-color: var(--violet);
+      color: #e4b4ff;
+      box-shadow: 0 0 18px rgba(192, 77, 255, 0.35);
+    }
+
+    /* ---------------- Bottom Oscilloscope Console ---------------- */
+    .console-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sandbox-events {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .console-dock {
+      pointer-events: auto;
+      width: min(1040px, 100%);
+      display: grid;
+      grid-template-columns: 1.15fr 1.15fr 1.55fr 0.9fr;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(6, 13, 30, 0.86);
+      border: 1px solid rgba(43, 228, 255, 0.32);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .control-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+    .control-label strong {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    .slider-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 30px;
+    }
+    .target-tick {
+      position: absolute;
+      top: 2px;
+      width: 4px;
+      height: 26px;
+      margin-left: -2px;
+      border-radius: 2px;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(43, 228, 255, 0.18);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #eafaff;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 12px rgba(43, 228, 255, 0.8);
+      cursor: pointer;
+    }
+    input[type='range']::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #eafaff;
+      border: 2px solid var(--cyan);
+      box-shadow: 0 0 12px rgba(43, 228, 255, 0.8);
+      cursor: pointer;
+    }
+
+    .species-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .species-btn {
+      position: relative;
+      min-height: 46px;
+      padding: 5px 6px;
+      border-radius: 9px;
+      background: rgba(11, 22, 46, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .species-btn .sp-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      color: #ffffff;
+    }
+    .species-btn .sp-alt {
+      font-size: 10px;
+      opacity: 0.82;
+    }
+    .species-btn.sp-O_HIGH.is-active {
+      border-color: var(--crimson);
+      background: rgba(255, 59, 107, 0.22);
+      box-shadow: 0 0 16px rgba(255, 59, 107, 0.45);
+    }
+    .species-btn.sp-O_MID.is-active {
+      border-color: var(--emerald);
+      background: rgba(24, 242, 162, 0.22);
+      box-shadow: 0 0 16px rgba(24, 242, 162, 0.45);
+    }
+    .species-btn.sp-N2_LOW.is-active {
+      border-color: var(--violet);
+      background: rgba(192, 77, 255, 0.22);
+      box-shadow: 0 0 16px rgba(192, 77, 255, 0.45);
+    }
+    .species-btn.is-target::after {
+      content: 'TARGET';
+      position: absolute;
+      top: -8px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 9px;
+      letter-spacing: 0.06em;
+      background: #071226;
+      color: var(--amber);
+      border: 1px solid var(--amber);
+    }
+
+    .scope-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .scope-head {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      text-align: right;
+    }
+    .scope-head.is-locked {
+      color: var(--emerald);
+    }
+    #scope-canvas {
+      width: 100%;
+      height: 46px;
+      border-radius: 8px;
+      border: 1px solid rgba(43, 228, 255, 0.28);
+      display: block;
+    }
+
+    /* ---------------- Responsive Mobile & Compact Editor Pane ---------------- */
+    @media (max-width: 860px) {
+      .console-dock {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 8px 10px;
+      }
+      .scope-box {
+        display: none;
+      }
+      .hud-mission-box {
+        max-width: 240px;
+      }
+      .meter-col {
+        min-width: 88px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .hud-top {
+        gap: 6px;
+      }
+      .hud-mission-box {
+        display: none;
+      }
+      .hud-meters {
+        gap: 8px;
+      }
+      .console-dock {
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+      .species-group {
+        grid-column: 1 / -1;
+      }
+      .end-stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="title-card">
+      <div class="eyebrow">GEOMAGNETIC OBSERVATORY · OPTICS OSCILLOSCOPE</div>
+      <h1 class="game-title">AURORA SHIELD</h1>
+      <p class="title-desc">
+        Tune Earth’s invisible magnetic dipole to deflect deadly solar-wind plasma while funneling electrons down polar field lines to paint scientifically accurate aurora curtains.
+      </p>
+      <div class="species-legend">
+        <div class="legend-chip c-crimson">
+          <strong>O* HIGH · &gt;200 km</strong>
+          Crimson Glow · 630 nm
+        </div>
+        <div class="legend-chip c-emerald">
+          <strong>O MID · 100–200 km</strong>
+          Emerald Glow · 557.7 nm
+        </div>
+        <div class="legend-chip c-violet">
+          <strong>N₂ LOW · &lt;100 km</strong>
+          Violet Glow · 427.8 nm
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start-mission" class="btn-primary">LAUNCH MISSION</button>
+        <button id="btn-start-sandbox" class="btn-secondary">FREE TUNE SANDBOX</button>
+      </div>
+      <div id="title-control-hint" class="control-hint">
+        Drag Earth or A/D to tilt dipole · W/S or Scroll for storm flux · Keys 1 / 2 / 3 for gas species
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-root" class="hidden">
+    <div>
+      <div class="hud-top">
+        <div class="hud-panel hud-mission-box">
+          <div class="hud-shift-row">
+            <span id="hud-shift-badge" class="shift-badge">SHIFT 1/5</span>
+          </div>
+          <div id="hud-objective" class="hud-objective">Match O MID (100–200 km)</div>
+        </div>
+
+        <div class="hud-panel hud-meters">
+          <div class="meter-col">
+            <div class="meter-head">
+              <span>SHIELD</span>
+              <strong id="shield-value">100%</strong>
+            </div>
+            <div class="meter-track">
+              <div id="shield-fill" class="meter-fill shield"></div>
+            </div>
+          </div>
+
+          <div class="meter-col">
+            <div class="meter-head">
+              <span>HARMONY</span>
+              <strong id="harmony-value">0%</strong>
+            </div>
+            <div class="meter-track">
+              <div id="harmony-fill" class="meter-fill harmony"></div>
+            </div>
+          </div>
+
+          <div class="score-block">
+            <span>SCORE</span>
+            <strong id="score-value">0</strong>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-mode" class="btn-mini" title="Switch Mission / Sandbox">SANDBOX</button>
+          <button id="btn-mute" class="btn-mini" title="Toggle Audio">AUDIO: ON</button>
+          <button id="btn-hud-restart" class="btn-mini" title="Restart">RESET</button>
+        </div>
+      </div>
+
+      <div class="hud-alerts">
+        <div id="shift-banner" class="shift-banner hidden">SHIFT 01 · QUIET POLAR NIGHT</div>
+        <div id="event-pill" class="event-pill hidden"></div>
+      </div>
+    </div>
+
+    <div class="console-wrap">
+      <div id="sandbox-events" class="sandbox-events hidden">
+        <button id="btn-trig-substorm" class="btn-mini">⚡ TRIGGER SUBSTORM</button>
+        <button id="btn-trig-density" class="btn-mini">〰 DENSITY SHIFT</button>
+        <button id="btn-trig-echo" class="btn-mini">◎ RESONANCE ECHO</button>
+      </div>
+
+      <div class="console-dock">
+        <div class="control-group">
+          <div class="control-label">
+            <span>SOLAR-WIND STORM</span>
+            <strong id="readout-storm">45%</strong>
+          </div>
+          <div class="slider-wrap">
+            <div id="tick-storm-target" class="target-tick" style="left: 42%;"></div>
+            <input id="slider-storm" type="range" min="0" max="100" step="1" value="45" aria-label="Solar-Wind Storm Strength">
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            <span>MAGNETOSPHERE TILT</span>
+            <strong id="readout-tilt">+6°</strong>
+          </div>
+          <div class="slider-wrap">
+            <div id="tick-tilt-target" class="target-tick" style="left: 58%;"></div>
+            <input id="slider-tilt" type="range" min="-45" max="45" step="1" value="6" aria-label="Magnetosphere Dipole Tilt">
+          </div>
+        </div>
+
+        <div class="control-group species-group">
+          <div class="control-label">
+            <span>ALTITUDE &amp; GAS SPECIES</span>
+            <span>KEYS 1·2·3</span>
+          </div>
+          <div class="species-grid">
+            <button id="btn-species-O_HIGH" class="species-btn sp-O_HIGH">
+              <span class="sp-name">O* HIGH</span>
+              <span class="sp-alt">&gt;200 km</span>
+            </button>
+            <button id="btn-species-O_MID" class="species-btn sp-O_MID is-active">
+              <span class="sp-name">O MID</span>
+              <span class="sp-alt">100–200 km</span>
+            </button>
+            <button id="btn-species-N2_LOW" class="species-btn sp-N2_LOW">
+              <span class="sp-name">N₂ LOW</span>
+              <span class="sp-alt">&lt;100 km</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="scope-box">
+          <div id="readout-resonance" class="scope-head">RESONANCE 72%</div>
+          <canvas id="scope-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Mission Complete Overlay -->
+  <div id="end-overlay" class="overlay-backdrop hidden">
+    <div class="end-card">
+      <div class="eyebrow">OBSERVATORY SHIFT REPORT</div>
+      <h2 id="end-title" class="game-title">MAGNETOPAUSE BREACHED</h2>
+      <p id="end-subtitle" class="title-desc"></p>
+      <div id="end-stats" class="end-stats"></div>
+      <div class="cta-row">
+        <button id="btn-restart" class="btn-primary">PLAY AGAIN</button>
+        <button id="btn-end-sandbox" class="btn-secondary">FREE TUNE SANDBOX</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Abyssal Heat Pump — AMOC Thermohaline Conveyor</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-abyss: #030914;
+      --panel-bg: rgba(7, 17, 32, 0.86);
+      --panel-border: rgba(56, 189, 248, 0.28);
+      --panel-border-strong: rgba(56, 189, 248, 0.55);
+      --text-primary: #e2f1ff;
+      --text-muted: #86a8c9;
+      --crimson: #ff3b5c;
+      --amber: #ff9f43;
+      --sapphire: #38bdf8;
+      --deep-blue: #2563eb;
+      --emerald: #2dd4bf;
+      --ice: #a5f3fc;
+      --danger: #ff4d6d;
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-abyss);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+
+    /* Top Telemetry Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      flex-wrap: nowrap;
+      z-index: 12;
+      transition: opacity 0.25s ease;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      max-width: calc(100% - 190px);
+    }
+
+    .metric-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 112px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .metric-label {
+      font-family: var(--font-display);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+
+    .metric-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .status-pill {
+      font-family: var(--font-display);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      background: rgba(45, 212, 191, 0.16);
+      color: var(--emerald);
+      border: 1px solid rgba(45, 212, 191, 0.45);
+    }
+
+    .status-pill.warning {
+      background: rgba(255, 159, 67, 0.18);
+      color: var(--amber);
+      border-color: rgba(255, 159, 67, 0.55);
+    }
+
+    .status-pill.collapsed {
+      background: rgba(165, 243, 252, 0.2);
+      color: var(--ice);
+      border-color: rgba(165, 243, 252, 0.7);
+      animation: pulse-pill 1.2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-pill {
+      0%, 100% { box-shadow: 0 0 6px rgba(165, 243, 252, 0.35); }
+      50% { box-shadow: 0 0 14px rgba(165, 243, 252, 0.85); }
+    }
+
+    .tipping-card {
+      min-width: 158px;
+    }
+
+    .tipping-bar-track {
+      position: relative;
+      height: 8px;
+      background: rgba(15, 30, 52, 0.9);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 4px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+
+    .tipping-bar-fill {
+      height: 100%;
+      width: 75%;
+      background: linear-gradient(90deg, #ff3b5c 0%, #ff9f43 32%, #2dd4bf 75%, #38bdf8 100%);
+      transition: width 0.12s linear;
+    }
+
+    .tipping-threshold {
+      position: absolute;
+      left: 24%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 6px #ffffff;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-primary);
+      border-radius: 8px;
+      padding: 8px 11px;
+      min-height: 36px;
+      min-width: 36px;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--panel-border-strong);
+      background: rgba(16, 36, 66, 0.92);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-btn.active {
+      border-color: var(--sapphire);
+      background: rgba(37, 99, 235, 0.28);
+      color: #ffffff;
+    }
+
+    /* Dynamic Alert Banner (strictly below top bar, never overlapping) */
+    #alert-banner {
+      align-self: flex-start;
+      margin-top: 8px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      background: rgba(7, 17, 32, 0.9);
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+      max-width: 520px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #alert-banner.visible {
+      display: inline-flex;
+    }
+
+    #alert-banner.freeze {
+      border-color: var(--ice);
+      color: var(--ice);
+      background: rgba(8, 28, 48, 0.92);
+      box-shadow: 0 0 24px rgba(165, 243, 252, 0.28);
+    }
+
+    #alert-banner.restored {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      background: rgba(6, 28, 34, 0.92);
+    }
+
+    /* Main Workspace Layout */
+    #main-hud-area {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+      margin-top: 8px;
+      pointer-events: none;
+    }
+
+    /* Bottom-Left Map Legend & Region Probe */
+    #left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      max-width: 290px;
+    }
+
+    #region-probe-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .probe-title {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--sapphire);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .probe-body {
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--text-primary);
+    }
+
+    #map-legend {
+      background: rgba(4, 12, 24, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 8px;
+      padding: 6px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 10px;
+      color: var(--text-muted);
+      backdrop-filter: blur(6px);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    /* Right-Side Oceanographer Control Console */
+    #control-console {
+      width: 288px;
+      max-height: 100%;
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      backdrop-filter: blur(10px);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    #control-console.collapsed {
+      display: none;
+    }
+
+    .console-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      padding-bottom: 6px;
+    }
+
+    .console-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--sapphire);
+    }
+
+    .mode-badge {
+      font-family: var(--font-display);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--sapphire);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .slider-label {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--sapphire);
+    }
+
+    .slider-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    input[type="range"].ocean-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 22px;
+      background: transparent;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    input[type="range"].ocean-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(15, 35, 62, 0.95);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    input[type="range"].ocean-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--sapphire);
+      border: 2px solid #e2f1ff;
+      margin-top: -7px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+    }
+
+    input[type="range"].ocean-slider.melt::-webkit-slider-thumb {
+      background: var(--ice);
+      box-shadow: 0 0 10px rgba(165, 243, 252, 0.8);
+    }
+
+    input[type="range"].ocean-slider.wind::-webkit-slider-thumb {
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(255, 159, 67, 0.8);
+    }
+
+    .console-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .ctrl-btn {
+      flex: 1;
+      background: rgba(14, 30, 52, 0.9);
+      border: 1px solid var(--panel-border);
+      color: var(--text-primary);
+      border-radius: 6px;
+      padding: 7px 8px;
+      min-height: 36px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--panel-border-strong);
+      background: rgba(24, 52, 88, 0.95);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(37, 99, 235, 0.38);
+      border-color: var(--sapphire);
+      color: #ffffff;
+    }
+
+    .ctrl-btn.pulse-btn {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.45), rgba(56, 189, 248, 0.3));
+      border-color: var(--sapphire);
+      color: #ffffff;
+    }
+
+    .ctrl-btn.pulse-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .climate-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      border-top: 1px solid rgba(56, 189, 248, 0.18);
+      padding-top: 8px;
+    }
+
+    .climate-cell {
+      background: rgba(5, 14, 28, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 6px;
+      padding: 5px 7px;
+    }
+
+    .climate-cell-label {
+      font-family: var(--font-display);
+      font-size: 9px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .climate-cell-val {
+      font-size: 12px;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    /* Title Screen Overlay (over live animated world) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 46% 48%, rgba(3, 9, 20, 0.25) 0%, rgba(2, 7, 16, 0.78) 100%);
+      pointer-events: auto;
+      transition: opacity 0.35s ease;
+    }
+
+    .title-panel {
+      width: min(500px, 100%);
+      background: rgba(6, 16, 30, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      border-radius: 14px;
+      padding: 26px 28px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(56, 189, 248, 0.12);
+      text-align: center;
+    }
+
+    .title-kicker {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--sapphire);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.05;
+      margin: 0 0 10px 0;
+      background: linear-gradient(90deg, #ff4d6d 0%, #ff9f43 45%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: 0.04em;
+    }
+
+    .title-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #c6dff5;
+      margin: 0 0 18px 0;
+    }
+
+    .mode-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .mode-card {
+      background: rgba(11, 24, 44, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 8px;
+      padding: 10px 10px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--text-primary);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .mode-card.selected {
+      border-color: var(--sapphire);
+      background: rgba(37, 99, 235, 0.28);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+    }
+
+    .mode-card-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: #ffffff;
+      margin-bottom: 3px;
+    }
+
+    .mode-card-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    #btn-start {
+      width: 100%;
+      padding: 14px 20px;
+      min-height: 48px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 107, 129, 0.7);
+      background: linear-gradient(135deg, #e11d48 0%, #f97316 50%, #0284c7 100%);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 17px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(225, 29, 72, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    #btn-start:hover {
+      filter: brightness(1.1);
+    }
+
+    #btn-start:active {
+      transform: scale(0.98);
+    }
+
+    /* Challenge Complete / Summary Modal */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 32;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(2, 7, 16, 0.72);
+      pointer-events: auto;
+    }
+
+    #summary-overlay.visible {
+      display: flex;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .summary-stat {
+      background: rgba(10, 22, 40, 0.9);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    /* Compact / Mobile Landscape Adaptation */
+    @media (max-width: 900px), (max-height: 500px) {
+      #hud-root {
+        padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      .telemetry-strip {
+        gap: 5px;
+        max-width: calc(100% - 145px);
+      }
+      .metric-card {
+        padding: 4px 8px;
+        min-width: 86px;
+      }
+      .metric-label {
+        font-size: 9px;
+      }
+      .metric-value {
+        font-size: 13px;
+      }
+      .tipping-card {
+        min-width: 112px;
+      }
+      #control-console {
+        width: 244px;
+        padding: 9px 11px;
+        gap: 7px;
+      }
+      .slider-sub {
+        display: none;
+      }
+      #left-column {
+        max-width: 220px;
+      }
+      #map-legend {
+        display: none;
+      }
+      .icon-btn, .ctrl-btn {
+        min-height: 40px;
+      }
+      .title-panel {
+        padding: 16px 18px;
+      }
+      .title-desc {
+        font-size: 12px;
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Atlantic Ocean Thermohaline Circulation Map"></canvas>
+
+  <div id="hud-root" class="hud-hidden">
+    <header id="top-bar">
+      <div class="telemetry-strip">
+        <div class="metric-card">
+          <div class="metric-label">AMOC Flow</div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-amoc">18.2 Sv</span>
+            <span class="status-pill" id="val-status">Nominal</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">N. Europe Temp</div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-temp">+9.5°C</span>
+          </div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Polar Density</div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-density">1027.8</span>
+          </div>
+        </div>
+        <div class="metric-card tipping-card">
+          <div class="metric-label">Pump Stability</div>
+          <div class="tipping-bar-track">
+            <div class="tipping-bar-fill" id="bar-tipping"></div>
+            <div class="tipping-threshold" title="Collapse Tipping Point (5 Sv)"></div>
+          </div>
+        </div>
+        <div class="metric-card" id="card-challenge" style="display:none;">
+          <div class="metric-label" id="lbl-challenge">Year 1 / 30</div>
+          <div class="metric-value-row">
+            <span class="metric-value" id="val-score">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio" aria-label="Toggle Audio">SFX ON</button>
+        <button class="icon-btn" id="btn-mode" title="Switch Mode">SANDBOX</button>
+        <button class="icon-btn" id="btn-dock" title="Toggle Controls">CTRLS</button>
+      </div>
+    </header>
+
+    <div id="alert-banner" role="status" aria-live="polite"></div>
+
+    <div id="main-hud-area">
+      <div id="left-column">
+        <div id="region-probe-card">
+          <div class="probe-title">
+            <span id="probe-name">GIN Seas Downwelling</span>
+            <span id="probe-coords">69°N 8°W</span>
+          </div>
+          <div class="probe-body" id="probe-body">
+            Dense salty Atlantic water cools and plunges 3,000m down, pulling warm Gulf Stream heat toward Europe.
+          </div>
+        </div>
+        <div id="map-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:#ff4d6d;"></span>Warm Surface</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>Abyssal Return</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#2dd4bf;"></span>ITCZ Rain</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#a5f3fc;"></span>Glacial Melt / Ice</span>
+        </div>
+      </div>
+
+      <aside id="control-console" aria-label="Oceanographer Controls">
+        <div class="console-header">
+          <span class="console-title">Ocean Controls</span>
+          <span class="mode-badge" id="console-mode-badge">FREE LAB</span>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label class="slider-label" for="slider-salinity">Polar Salinity</label>
+            <span class="slider-val" id="readout-salinity">35.2 PSU</span>
+          </div>
+          <input type="range" id="slider-salinity" class="ocean-slider" min="31.0" max="37.0" step="0.1" value="35.2">
+          <div class="slider-sub">Higher salt increases density &amp; sink rate</div>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label class="slider-label" for="slider-melt">Glacial Ice-Melt</label>
+            <span class="slider-val" id="readout-melt">0.06 Sv</span>
+          </div>
+          <input type="range" id="slider-melt" class="ocean-slider melt" min="0.00" max="0.50" step="0.01" value="0.06">
+          <div class="slider-sub">Freshwater runoff dilutes polar sink pump</div>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <label class="slider-label" for="slider-wind">Surface Winds</label>
+            <span class="slider-val" id="readout-wind">1.00×</span>
+          </div>
+          <input type="range" id="slider-wind" class="ocean-slider wind" min="0.40" max="1.80" step="0.05" value="1.00">
+          <div class="slider-sub">Westerlies boost surface heat advection</div>
+        </div>
+
+        <div class="console-row">
+          <button class="ctrl-btn pulse-btn" id="btn-pulse">Salinity Pulse</button>
+          <button class="ctrl-btn" id="btn-reset">Reset</button>
+        </div>
+
+        <div class="console-row">
+          <button class="ctrl-btn" id="btn-pause">Pause</button>
+          <button class="ctrl-btn active" id="btn-speed-1">1×</button>
+          <button class="ctrl-btn" id="btn-speed-2">2×</button>
+        </div>
+
+        <div class="console-row" id="preset-row">
+          <button class="ctrl-btn" id="btn-preset-melt">Melt Surge</button>
+          <button class="ctrl-btn" id="btn-preset-freeze">Collapse</button>
+        </div>
+
+        <div class="climate-grid">
+          <div class="climate-cell">
+            <div class="climate-cell-label">ITCZ Rain Belt</div>
+            <div class="climate-cell-val" id="val-itcz">7.5°N (Normal)</div>
+          </div>
+          <div class="climate-cell">
+            <div class="climate-cell-label">Sahel Rainfall</div>
+            <div class="climate-cell-val" id="val-sahel">100%</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-panel">
+      <div class="title-kicker">AMOC Thermohaline Conveyor Simulator</div>
+      <h1 class="title-heading">ABYSSAL HEAT PUMP</h1>
+      <p class="title-desc">
+        Warm, salty Gulf Stream waters cool in the subpolar North Atlantic and plunge kilometers into the abyss—driving a planetary heat pump that keeps Northern Europe temperate. Balance polar salinity, glacial meltwater, and surface winds before the conveyor stalls.
+      </p>
+      <div class="mode-selector">
+        <button type="button" class="mode-card selected" id="pick-sandbox">
+          <div class="mode-card-title">Free Ocean Lab</div>
+          <div class="mode-card-sub">Adjust all parameters freely, test tipping points, and inspect rainfall shifts.</div>
+        </button>
+        <button type="button" class="mode-card" id="pick-challenge">
+          <div class="mode-card-title">Meltdown Protocol</div>
+          <div class="mode-card-sub">30-year glacial surge challenge. Keep Europe warm and prevent AMOC collapse.</div>
+        </button>
+      </div>
+      <button type="button" id="btn-start">Launch Simulation</button>
+    </div>
+  </div>
+
+  <!-- Challenge Summary Modal -->
+  <div id="summary-overlay">
+    <div class="title-panel">
+      <div class="title-kicker" id="summary-kicker">30-Year Climate Report</div>
+      <h2 class="title-heading" id="summary-title" style="font-size:32px;">CONVEYOR STABILIZED</h2>
+      <p class="title-desc" id="summary-desc">
+        Your oceanography interventions maintained thermohaline overturning through the meltwater crisis.
+      </p>
+      <div class="summary-stats">
+        <div class="summary-stat">
+          <div class="metric-label">Stability Score</div>
+          <div class="metric-value" id="summary-score">0</div>
+        </div>
+        <div class="summary-stat">
+          <div class="metric-label">Final AMOC Flow</div>
+          <div class="metric-value" id="summary-amoc">18.0 Sv</div>
+        </div>
+      </div>
+      <div class="console-row">
+        <button type="button" class="ctrl-btn pulse-btn" id="btn-replay" style="min-height:44px;font-size:13px;">Run Again</button>
+        <button type="button" class="ctrl-btn" id="btn-to-sandbox" style="min-height:44px;font-size:13px;">Free Lab</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
