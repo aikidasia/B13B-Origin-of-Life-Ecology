@@ -1,0 +1,494 @@
+import { AudioController } from './audio';
+import { BiosphereSim } from './simulation';
+import {
+  MICROBE_CONFIGS,
+  MUTATION_CONFIGS,
+  MutationId,
+  SimSnapshot,
+  ToolId,
+} from './types';
+
+interface ToolMeta {
+  id: ToolId;
+  label: string;
+  cost: string;
+  hotkey: string;
+  accent: string;
+  tooltip: string;
+}
+
+const TOOL_LIST: ToolMeta[] = [
+  {
+    id: 'cyanobacteria',
+    label: 'Cyano',
+    cost: '15E',
+    hotkey: '1',
+    accent: '#19e6a8',
+    tooltip: 'Cyanobacteria (15E): Produces O2 & Energy. Triggers Great Oxidation.',
+  },
+  {
+    id: 'methanogen',
+    label: 'Methano',
+    cost: '15E',
+    hotkey: '2',
+    accent: '#d97bff',
+    tooltip: 'Methanogen (15E): Produces CH4 greenhouse heat. Vulnerable to high O2.',
+  },
+  {
+    id: 'iron_oxidizer',
+    label: 'Fe-Sink',
+    cost: '20E',
+    hotkey: '3',
+    accent: '#ff8c42',
+    tooltip: 'Iron-Oxidizer (20E): Absorbs O2 spikes & reinforces Iron-Ocean sink.',
+  },
+  {
+    id: 'aerobe',
+    label: 'Aerobe',
+    cost: '25E',
+    hotkey: '4',
+    accent: '#38d6ff',
+    tooltip: 'Aerobic Protist (25E): Unlocks via Aerobic Respiration. Thrives on O2 to win!',
+  },
+  {
+    id: 'symbiosis',
+    label: 'Pair',
+    cost: '10E',
+    hotkey: '5',
+    accent: '#6bffea',
+    tooltip: 'Symbiosis Link (10E): Click or drag between 2 neighbors to share O2/cold resistances.',
+  },
+  {
+    id: 'nurture',
+    label: 'Nurture',
+    cost: '8E',
+    hotkey: '6',
+    accent: '#7bffb5',
+    tooltip: 'Nurture (8E): Restore +38% health to a stressed colony.',
+  },
+  {
+    id: 'cull',
+    label: 'Cull',
+    cost: '+50%',
+    hotkey: '7',
+    accent: '#ff6b7a',
+    tooltip: 'Cull Colony: Remove a colony (or right-click) to reclaim 50% Bio-Energy.',
+  },
+];
+
+export class GameUI {
+  private readonly sim: BiosphereSim;
+  private readonly audio: AudioController;
+  private lastScreen = '';
+  private lastToastId = -1;
+  private lastSyncMs = 0;
+
+  // Cached DOM refs
+  private rootEl!: HTMLElement;
+  private hudEl!: HTMLElement;
+  private titleOverlay!: HTMLElement;
+  private endOverlay!: HTMLElement;
+  private toastEl!: HTMLElement;
+  private inspectorEl!: HTMLElement;
+  private tooltipBar!: HTMLElement;
+
+  private o2Val!: HTMLElement;
+  private o2Bar!: HTMLElement;
+  private feVal!: HTMLElement;
+  private feBar!: HTMLElement;
+  private ch4Val!: HTMLElement;
+  private ch4Bar!: HTMLElement;
+  private progVal!: HTMLElement;
+  private progBar!: HTMLElement;
+  private energyVal!: HTMLElement;
+  private eraVal!: HTMLElement;
+  private pauseBtn!: HTMLButtonElement;
+  private speedBtn!: HTMLButtonElement;
+  private muteBtn!: HTMLButtonElement;
+
+  private toolButtons = new Map<ToolId, HTMLButtonElement>();
+  private mutationButtons = new Map<MutationId, HTMLButtonElement>();
+
+  constructor(sim: BiosphereSim, audio: AudioController) {
+    this.sim = sim;
+    this.audio = audio;
+    this.buildDom();
+  }
+
+  private buildDom(): void {
+    const root = document.getElementById('ui-root');
+    if (!root) throw new Error('#ui-root missing in index.html');
+    this.rootEl = root;
+    this.rootEl.innerHTML = '';
+
+    const isTouch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+    // 1. Active Gameplay HUD
+    this.hudEl = document.createElement('div');
+    this.hudEl.className = 'hud-layer hidden';
+    this.hudEl.innerHTML = `
+      <header class="hud-top">
+        <div class="hud-gauges">
+          <div class="gauge" title="Dissolved Oxygen (Target 42%+ with Aerobes to win)">
+            <div class="gauge-head"><span class="g-lbl">O₂</span><span class="g-val" id="g-o2-val">4%</span></div>
+            <div class="gauge-track"><div class="gauge-fill fill-o2" id="g-o2-bar"></div></div>
+          </div>
+          <div class="gauge" title="Iron-Ocean Oxygen Sink (Absorbs O2 until saturated; Tectonic Rifts replenish Fe)">
+            <div class="gauge-head"><span class="g-lbl">Fe Sink</span><span class="g-val" id="g-fe-val">86%</span></div>
+            <div class="gauge-track"><div class="gauge-fill fill-fe" id="g-fe-bar"></div></div>
+          </div>
+          <div class="gauge" title="Methane Greenhouse & Global Temperature (Below 0°C triggers Snowball Earth)">
+            <div class="gauge-head"><span class="g-lbl">CH₄ / Temp</span><span class="g-val" id="g-ch4-val">+22°C</span></div>
+            <div class="gauge-track"><div class="gauge-fill fill-ch4" id="g-ch4-bar"></div></div>
+          </div>
+          <div class="gauge gauge-win" title="Aerobic Biosphere Stability (Requires Aerobic Respiration + 3 Aerobes + 38% O2 + Temp ≥ 0°C)">
+            <div class="gauge-head"><span class="g-lbl">Aerobic Era</span><span class="g-val" id="g-prog-val">0%</span></div>
+            <div class="gauge-track"><div class="gauge-fill fill-prog" id="g-prog-bar"></div></div>
+          </div>
+        </div>
+        <div class="hud-meta">
+          <div class="meta-pill energy-pill" title="Bio-Energy generated by colonies">
+            <span class="pill-k">ENERGY</span>
+            <span class="pill-v" id="hud-energy">60</span>
+          </div>
+          <div class="meta-pill era-pill" title="Precambrian Geological Timeline">
+            <span class="pill-v" id="hud-era">2450 Ma</span>
+          </div>
+          <div class="hud-controls">
+            <button class="ctrl-btn" id="btn-pause" title="Pause / Resume (Space)">❚❚</button>
+            <button class="ctrl-btn" id="btn-speed" title="Toggle 1x / 2x Speed (F)">1×</button>
+            <button class="ctrl-btn" id="btn-mute" title="Mute / Unmute Audio (M)" aria-label="Toggle Mute">ON</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="toast-slot">
+        <div class="event-toast hidden" id="event-toast"></div>
+      </div>
+
+      <aside class="inspector-card hidden" id="colony-inspector"></aside>
+
+      <footer class="hud-bottom">
+        <div class="tooltip-strip" id="tooltip-strip">${
+          isTouch
+            ? 'Tap ocean to place colony • Drag between 2 neighbors to form Symbiosis'
+            : 'Click ocean to place colony • Drag between 2 neighbors to pair • Right-click to cull'
+        }</div>
+        <div class="dock-row">
+          <div class="tool-group" id="tool-group"></div>
+          <div class="dock-divider"></div>
+          <div class="mutation-group" id="mutation-group"></div>
+        </div>
+      </footer>
+    `;
+    this.rootEl.appendChild(this.hudEl);
+
+    // Cache HUD refs
+    this.o2Val = this.hudEl.querySelector('#g-o2-val')!;
+    this.o2Bar = this.hudEl.querySelector('#g-o2-bar')!;
+    this.feVal = this.hudEl.querySelector('#g-fe-val')!;
+    this.feBar = this.hudEl.querySelector('#g-fe-bar')!;
+    this.ch4Val = this.hudEl.querySelector('#g-ch4-val')!;
+    this.ch4Bar = this.hudEl.querySelector('#g-ch4-bar')!;
+    this.progVal = this.hudEl.querySelector('#g-prog-val')!;
+    this.progBar = this.hudEl.querySelector('#g-prog-bar')!;
+    this.energyVal = this.hudEl.querySelector('#hud-energy')!;
+    this.eraVal = this.hudEl.querySelector('#hud-era')!;
+    this.pauseBtn = this.hudEl.querySelector('#btn-pause')!;
+    this.speedBtn = this.hudEl.querySelector('#btn-speed')!;
+    this.muteBtn = this.hudEl.querySelector('#btn-mute')!;
+    this.toastEl = this.hudEl.querySelector('#event-toast')!;
+    this.inspectorEl = this.hudEl.querySelector('#colony-inspector')!;
+    this.tooltipBar = this.hudEl.querySelector('#tooltip-strip')!;
+
+    this.pauseBtn.addEventListener('click', () => {
+      this.audio.unlockAndStartBgm();
+      this.audio.play('click');
+      this.sim.paused = !this.sim.paused;
+      this.sync(true);
+    });
+
+    this.speedBtn.addEventListener('click', () => {
+      this.audio.unlockAndStartBgm();
+      this.audio.play('click');
+      this.sim.speed = this.sim.speed === 1 ? 2 : 1;
+      this.sync(true);
+    });
+
+    this.muteBtn.addEventListener('click', () => {
+      this.audio.toggleMute();
+      this.sync(true);
+    });
+
+    // Populate Tool buttons
+    const toolGroup = this.hudEl.querySelector('#tool-group')!;
+    for (const t of TOOL_LIST) {
+      const btn = document.createElement('button');
+      btn.className = 'dock-btn tool-btn';
+      btn.style.setProperty('--accent', t.accent);
+      btn.title = t.tooltip;
+      btn.innerHTML = `
+        <span class="btn-dot"></span>
+        <span class="btn-main">${t.label}</span>
+        <span class="btn-sub">${t.cost}</span>
+      `;
+      btn.addEventListener('click', () => {
+        this.audio.unlockAndStartBgm();
+        this.audio.play('click');
+        this.sim.selectedTool = t.id;
+        this.tooltipBar.textContent = t.tooltip;
+        this.sync(true);
+      });
+      btn.addEventListener('mouseenter', () => {
+        this.tooltipBar.textContent = t.tooltip;
+      });
+      toolGroup.appendChild(btn);
+      this.toolButtons.set(t.id, btn);
+    }
+
+    // Populate Mutation buttons
+    const mutGroup = this.hudEl.querySelector('#mutation-group')!;
+    for (const m of MUTATION_CONFIGS) {
+      const btn = document.createElement('button');
+      btn.className = 'dock-btn mut-btn';
+      btn.title = `${m.name} (${m.cost}E): ${m.description}`;
+      btn.innerHTML = `
+        <span class="btn-tag">DNA</span>
+        <span class="btn-main">${m.shortName}</span>
+        <span class="btn-sub">${m.cost}E</span>
+      `;
+      btn.addEventListener('click', () => {
+        this.audio.unlockAndStartBgm();
+        this.sim.buyMutation(m.id);
+        this.sync(true);
+      });
+      btn.addEventListener('mouseenter', () => {
+        this.tooltipBar.textContent = `${m.name} (${m.cost}E): ${m.description}`;
+      });
+      mutGroup.appendChild(btn);
+      this.mutationButtons.set(m.id, btn);
+    }
+
+    // 2. Start Title Overlay (clean, 2-sentence goal, over live animated ocean)
+    this.titleOverlay = document.createElement('div');
+    this.titleOverlay.className = 'modal-overlay title-overlay';
+    this.titleOverlay.innerHTML = `
+      <div class="modal-card title-card">
+        <div class="era-eyebrow">PRECAMBRIAN BIOSPHERE SIM • 2,450 MA</div>
+        <h1 class="game-title">DAWN OF OXYGEN</h1>
+        <p class="game-lead">
+          Guide Earth's ancient ocean through the Great Oxidation Event. Balance dissolved Iron sinks, Methane warmth, and symbiotic microbes until Aerobic Respiration thrives.
+        </p>
+        <div class="legend-pills">
+          <span class="l-pill"><i style="background:#19e6a8"></i>Cyano: O₂</span>
+          <span class="l-pill"><i style="background:#d97bff"></i>Methano: CH₄ Heat</span>
+          <span class="l-pill"><i style="background:#ff8c42"></i>Fe-Sink: Buffer</span>
+          <span class="l-pill"><i style="background:#38d6ff"></i>Aerobe: Victory</span>
+        </div>
+        <button class="primary-cta" id="btn-start-game">BEGIN OXIDATION</button>
+      </div>
+    `;
+    this.rootEl.appendChild(this.titleOverlay);
+
+    const startBtn = this.titleOverlay.querySelector('#btn-start-game') as HTMLButtonElement;
+    startBtn.addEventListener('click', () => {
+      this.audio.unlockAndStartBgm();
+      this.audio.play('mutate');
+      this.sim.reset(true);
+      this.sync(true);
+    });
+
+    // 3. Victory / Collapse End Overlay
+    this.endOverlay = document.createElement('div');
+    this.endOverlay.className = 'modal-overlay end-overlay hidden';
+    this.endOverlay.innerHTML = `
+      <div class="modal-card end-card">
+        <div class="era-eyebrow" id="end-eyebrow">BIOSPHERE REPORT</div>
+        <h2 class="end-title" id="end-title">DAWN OF COMPLEX LIFE</h2>
+        <p class="game-lead" id="end-desc"></p>
+        <div class="stats-grid" id="end-stats"></div>
+        <button class="primary-cta" id="btn-restart-game">PLAY AGAIN</button>
+      </div>
+    `;
+    this.rootEl.appendChild(this.endOverlay);
+
+    const restartBtn = this.endOverlay.querySelector('#btn-restart-game') as HTMLButtonElement;
+    restartBtn.addEventListener('click', () => {
+      this.audio.unlockAndStartBgm();
+      this.audio.play('click');
+      this.sim.reset(true);
+      this.sync(true);
+    });
+
+    this.sync(true);
+  }
+
+  sync(force = false): void {
+    const now = performance.now();
+    if (!force && now - this.lastSyncMs < 80) return;
+    this.lastSyncMs = now;
+
+    const snap: SimSnapshot = this.sim.getSnapshot();
+
+    // Screen overlays
+    if (snap.screen !== this.lastScreen || force) {
+      this.lastScreen = snap.screen;
+      this.titleOverlay.classList.toggle('hidden', snap.screen !== 'title');
+      this.hudEl.classList.toggle('hidden', snap.screen !== 'playing');
+      const isEnd = snap.screen === 'victory' || snap.screen === 'gameover';
+      this.endOverlay.classList.toggle('hidden', !isEnd);
+      if (isEnd) {
+        this.renderEndScreen(snap);
+      }
+    }
+
+    if (snap.screen !== 'playing') return;
+
+    // Top chemical gauges
+    this.o2Val.textContent = `${Math.round(snap.o2)}%`;
+    this.o2Bar.style.width = `${Math.min(100, snap.o2)}%`;
+
+    this.feVal.textContent = `${Math.round(snap.ironSink)}%`;
+    this.feBar.style.width = `${Math.min(100, snap.ironSink)}%`;
+
+    const tempSign = snap.temperatureC >= 0 ? '+' : '';
+    this.ch4Val.textContent = `${tempSign}${Math.round(snap.temperatureC)}°C`;
+    this.ch4Val.classList.toggle('cold-alert', snap.temperatureC < 0);
+    this.ch4Bar.style.width = `${Math.min(100, snap.methane)}%`;
+
+    this.progVal.textContent = `${Math.round(snap.aerobicProgress)}%`;
+    this.progBar.style.width = `${Math.min(100, snap.aerobicProgress)}%`;
+
+    this.energyVal.textContent = `${snap.energy} (+${snap.energyRate.toFixed(1)}/s)`;
+    this.eraVal.textContent = `${snap.eraMa} Ma`;
+
+    this.pauseBtn.textContent = snap.paused ? '▶' : '❚❚';
+    this.pauseBtn.classList.toggle('active', snap.paused);
+    this.speedBtn.textContent = `${snap.speed}×`;
+    this.speedBtn.classList.toggle('active', snap.speed === 2);
+    this.muteBtn.textContent = this.audio.isMuted() ? 'MUTE' : 'SFX';
+    this.muteBtn.classList.toggle('active', this.audio.isMuted());
+
+    // Event toast
+    if (snap.activeToast) {
+      if (snap.activeToast.id !== this.lastToastId) {
+        this.lastToastId = snap.activeToast.id;
+        this.toastEl.className = `event-toast tone-${snap.activeToast.tone}`;
+        this.toastEl.innerHTML = `<strong>${snap.activeToast.title}</strong><span>${snap.activeToast.detail}</span>`;
+      }
+      this.toastEl.classList.remove('hidden');
+    } else {
+      this.toastEl.classList.add('hidden');
+    }
+
+    // Tool buttons
+    const hasAerobic = snap.unlockedMutations.includes('aerobic_respiration');
+    for (const [id, btn] of this.toolButtons.entries()) {
+      const selected = snap.selectedTool === id;
+      const locked = id === 'aerobe' && !hasAerobic;
+      let affordable = true;
+      if (id === 'cyanobacteria' || id === 'methanogen' || id === 'iron_oxidizer' || id === 'aerobe') {
+        affordable = snap.energy >= MICROBE_CONFIGS[id].cost;
+      } else if (id === 'symbiosis') {
+        affordable = snap.energy >= 10;
+      } else if (id === 'nurture') {
+        affordable = snap.energy >= 8;
+      }
+      btn.classList.toggle('selected', selected);
+      btn.classList.toggle('locked', locked);
+      btn.classList.toggle('unaffordable', !locked && !affordable);
+      btn.disabled = locked;
+    }
+
+    // Mutation buttons
+    for (const m of MUTATION_CONFIGS) {
+      const btn = this.mutationButtons.get(m.id);
+      if (!btn) continue;
+      const owned = snap.unlockedMutations.includes(m.id);
+      const o2Locked = m.minO2 !== undefined && snap.o2 < m.minO2;
+      const canBuy = !owned && !o2Locked && snap.energy >= m.cost;
+      btn.classList.toggle('owned', owned);
+      btn.classList.toggle('ready', canBuy);
+      btn.classList.toggle('locked', !owned && o2Locked);
+      const sub = btn.querySelector('.btn-sub');
+      if (sub) {
+        sub.textContent = owned ? '✓' : o2Locked ? `${m.minO2}%O₂` : `${m.cost}E`;
+      }
+    }
+
+    // Selected colony inspector
+    this.renderInspector(snap);
+  }
+
+  private renderInspector(snap: SimSnapshot): void {
+    const col =
+      snap.selectedColonyId !== null
+        ? this.sim.colonies.find((c) => c.id === snap.selectedColonyId)
+        : null;
+
+    if (!col) {
+      this.inspectorEl.classList.add('hidden');
+      return;
+    }
+
+    const cfg = MICROBE_CONFIGS[col.type];
+    const linkCount = this.sim.getLinksForColony(col.id).length;
+    const tags: string[] = [];
+    if (col.symbioticO2Resist) tags.push('O₂ Shield');
+    if (col.symbioticColdResist) tags.push('Warm Bond');
+    if (col.warmedByRift) tags.push('Rift Heat');
+    if (col.stressO2 > 0.2) tags.push('O₂ Toxic!');
+    if (col.stressCold > 0.2) tags.push('Freezing!');
+
+    this.inspectorEl.classList.remove('hidden');
+    this.inspectorEl.innerHTML = `
+      <div class="insp-head">
+        <span class="insp-dot" style="background:${cfg.hex}"></span>
+        <span class="insp-name">${cfg.name}</span>
+        <span class="insp-hp">${Math.round(col.health)}%</span>
+      </div>
+      <div class="insp-tags">
+        <span>Links: ${linkCount}/${this.sim.getMaxLinksPerColony()}</span>
+        ${tags.map((t) => `<span class="insp-tag">${t}</span>`).join('')}
+      </div>
+      <div class="insp-actions">
+        <button class="insp-btn" id="insp-nurture">Nurture (8E)</button>
+        <button class="insp-btn danger" id="insp-cull">Cull</button>
+      </div>
+    `;
+
+    this.inspectorEl.querySelector('#insp-nurture')?.addEventListener('click', () => {
+      this.sim.nurtureColony(col.id);
+      this.sync(true);
+    });
+    this.inspectorEl.querySelector('#insp-cull')?.addEventListener('click', () => {
+      this.sim.cullColony(col.id);
+      this.sync(true);
+    });
+  }
+
+  private renderEndScreen(snap: SimSnapshot): void {
+    const eyebrow = this.endOverlay.querySelector('#end-eyebrow')!;
+    const title = this.endOverlay.querySelector('#end-title')!;
+    const desc = this.endOverlay.querySelector('#end-desc')!;
+    const stats = this.endOverlay.querySelector('#end-stats')!;
+
+    if (snap.screen === 'victory') {
+      eyebrow.textContent = `PROTEROZOIC DAWN • ${snap.eraMa} MA`;
+      title.textContent = 'AEROBIC BIOSPHERE THRIVES';
+      desc.textContent =
+        'You guided life across the Great Oxidation Event. Oxygenated blue oceans now power complex aerobic metabolism across the planet.';
+    } else {
+      eyebrow.textContent = `EXTINCTION EVENT • ${snap.eraMa} MA`;
+      title.textContent = 'BIOSPHERE COLLAPSE';
+      desc.textContent = snap.lossReason || 'The Precambrian biosphere succumbed to chemical upheaval.';
+    }
+
+    stats.innerHTML = `
+      <div class="stat-box"><span>Peak O₂</span><strong>${Math.round(snap.stats.peakO2)}%</strong></div>
+      <div class="stat-box"><span>Lowest Temp</span><strong>${Math.round(snap.stats.lowestTemp)}°C</strong></div>
+      <div class="stat-box"><span>Symbioses</span><strong>${snap.stats.linksFormed}</strong></div>
+      <div class="stat-box"><span>Mutations</span><strong>${snap.unlockedMutations.length}/4</strong></div>
+    `;
+  }
+}

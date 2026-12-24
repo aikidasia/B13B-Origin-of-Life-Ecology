@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Tardigrade Tun Colony</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #2c3a40;
+      --ink-soft: #526770;
+      --cream: rgba(252, 250, 242, 0.9);
+      --cream-solid: #fcfaf2;
+      --border: rgba(82, 112, 118, 0.22);
+      --aqua: #3bb6c4;
+      --aqua-bg: #dff6f8;
+      --moss: #4ea568;
+      --moss-bg: #e2f5e6;
+      --coral: #e57a67;
+      --coral-bg: #fdeae5;
+      --lavender: #8c73c7;
+      --lavender-bg: #eee8fa;
+      --amber: #d9822b;
+      --uv: #b342b8;
+      --shadow: 0 6px 20px rgba(34, 52, 58, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #eef4f0;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--ink);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Track */
+    .top-track {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      max-width: 1120px;
+      flex-wrap: wrap;
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--cream);
+      border: 2px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 15px;
+      line-height: 1.1;
+    }
+
+    .pill-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.16);
+    }
+    .dot-water { background: var(--aqua); }
+    .dot-moss { background: var(--moss); }
+    .dot-pop { background: var(--coral); }
+    .dot-cycle { background: var(--lavender); }
+
+    .pill-label {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-soft);
+    }
+
+    .pill-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 999px;
+      border: 2px solid var(--border);
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Shock Warning Banner */
+    .shock-banner {
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: var(--cream);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 18px;
+      min-width: 260px;
+      max-width: min(560px, 92vw);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .shock-banner.phase-calm {
+      border-color: rgba(78, 165, 104, 0.38);
+    }
+    .shock-banner.phase-warning {
+      background: rgba(255, 246, 232, 0.95);
+      border-color: var(--amber);
+      animation: bannerPulse 0.9s ease-in-out infinite alternate;
+    }
+    .shock-banner.phase-shock-desiccation {
+      background: rgba(255, 238, 212, 0.96);
+      border-color: #d9781e;
+    }
+    .shock-banner.phase-shock-freeze {
+      background: rgba(226, 248, 255, 0.96);
+      border-color: #2196b8;
+    }
+    .shock-banner.phase-shock-uv {
+      background: rgba(248, 230, 252, 0.96);
+      border-color: #a832b5;
+    }
+    .shock-banner.phase-recovery {
+      background: rgba(229, 250, 244, 0.95);
+      border-color: var(--aqua);
+    }
+
+    @keyframes bannerPulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.025); }
+    }
+
+    .shock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .shock-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+    }
+
+    .shock-timer {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+
+    .shock-bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(44, 58, 64, 0.12);
+      overflow: hidden;
+    }
+
+    .shock-bar-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      background: var(--moss);
+      transition: width 0.12s linear, background 0.2s ease;
+    }
+
+    .shock-sub {
+      font-size: 13px;
+      color: var(--ink-soft);
+      text-align: center;
+    }
+
+    /* Bottom Action Bar */
+    .bottom-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      pointer-events: auto;
+      min-height: 52px;
+      min-width: 120px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      border: 2px solid var(--border);
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'VarelaRound', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.54;
+      cursor: not-allowed;
+    }
+
+    .action-btn.primary-tun {
+      min-width: 190px;
+      background: linear-gradient(180deg, #e7f3ff 0%, #d2e4fa 100%);
+      border-color: #6f94d6;
+    }
+
+    .action-btn.primary-tun.is-tunned {
+      background: linear-gradient(180deg, #dcf8f4 0%, #b9ece6 100%);
+      border-color: #31a8a6;
+    }
+
+    .action-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .key-badge {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(44, 58, 64, 0.12);
+      color: var(--ink);
+    }
+
+    .action-cost {
+      font-size: 12px;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+
+    @media (pointer: coarse) {
+      .key-badge {
+        display: none;
+      }
+      .pill-label {
+        display: none;
+      }
+      .pill {
+        padding: 5px 10px;
+      }
+      .action-btn {
+        min-height: 48px;
+        min-width: 102px;
+        padding: 6px 10px;
+      }
+      .action-btn.primary-tun {
+        min-width: 156px;
+      }
+      .action-title {
+        font-size: 14px;
+      }
+      .shock-banner {
+        padding: 6px 12px;
+      }
+      .shock-title {
+        font-size: 14px;
+      }
+      .shock-sub {
+        font-size: 12px;
+      }
+    }
+
+    /* Compact landscape phones */
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .top-track {
+        gap: 4px;
+      }
+      .shock-banner {
+        padding: 4px 12px;
+        gap: 3px;
+      }
+      .shock-sub {
+        display: none;
+      }
+      .action-btn {
+        min-height: 44px;
+        padding: 5px 10px;
+      }
+    }
+
+    /* Title & Game Over Overlays */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(238, 244, 240, 0.16), rgba(34, 52, 58, 0.28));
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(500px, 94vw);
+      background: rgba(252, 250, 243, 0.95);
+      border: 3px solid rgba(90, 126, 130, 0.32);
+      border-radius: 26px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(28, 46, 52, 0.24);
+      backdrop-filter: blur(10px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .game-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.05;
+      color: #2b444c;
+      margin: 0;
+      letter-spacing: 0.02em;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.9);
+    }
+
+    .game-subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      margin: 0;
+      max-width: 420px;
+    }
+
+    .shock-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      width: 100%;
+    }
+
+    .legend-chip {
+      border-radius: 14px;
+      padding: 8px 6px;
+      font-size: 12px;
+      line-height: 1.25;
+      border: 1.5px solid rgba(44, 58, 64, 0.12);
+    }
+
+    .legend-chip strong {
+      display: block;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .chip-heat { background: #fff0da; color: #8c4a12; }
+    .chip-ice { background: #dff5fc; color: #166078; }
+    .chip-uv { background: #f6e2fa; color: #752282; }
+
+    .cta-btn {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      padding: 13px 38px;
+      min-height: 52px;
+      border-radius: 999px;
+      border: 3px solid #358c55;
+      background: linear-gradient(180deg, #6bd18a 0%, #48ab68 100%);
+      color: #ffffff;
+      text-shadow: 0 2px 3px rgba(20, 62, 34, 0.35);
+      box-shadow: 0 8px 18px rgba(53, 140, 85, 0.32);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(53, 140, 85, 0.4);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    .record-line {
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .summary-box {
+      background: rgba(235, 245, 242, 0.85);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .summary-box .s-label {
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .summary-box .s-val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 24px;
+      color: var(--ink);
+    }
+
+    @media (max-height: 460px) {
+      .modal-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .game-subtitle {
+        font-size: 13px;
+      }
+      .cta-btn {
+        padding: 10px 28px;
+        font-size: 19px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-layer" class="hud-hidden">
+    <div class="top-track">
+      <div class="top-bar">
+        <div class="stat-group">
+          <div class="pill" title="Liquid Water">
+            <span class="pill-dot dot-water"></span>
+            <span class="pill-label">Water</span>
+            <span class="pill-value" id="hud-water">45</span>
+          </div>
+          <div class="pill" title="Moss Food">
+            <span class="pill-dot dot-moss"></span>
+            <span class="pill-label">Moss</span>
+            <span class="pill-value" id="hud-moss">35</span>
+          </div>
+          <div class="pill" title="Colony Population">
+            <span class="pill-dot dot-pop"></span>
+            <span class="pill-label">Colony</span>
+            <span class="pill-value" id="hud-pop">3 / 6</span>
+          </div>
+        </div>
+
+        <div class="stat-group">
+          <div class="pill" title="Survival Cycle &amp; Score">
+            <span class="pill-dot dot-cycle"></span>
+            <span class="pill-label">Cycle</span>
+            <span class="pill-value" id="hud-cycle">1</span>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">
+            <span id="mute-label">SFX ON</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="shock-banner" class="shock-banner phase-calm">
+        <div class="shock-header">
+          <span class="shock-title" id="shock-title">CALM HABITAT</span>
+          <span class="shock-timer" id="shock-timer">14.0s</span>
+        </div>
+        <div class="shock-bar-track">
+          <div class="shock-bar-fill" id="shock-bar-fill"></div>
+        </div>
+        <div class="shock-sub" id="shock-sub">Foraging moss spores &amp; water droplets</div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <button id="btn-tun-all" class="action-btn primary-tun" type="button">
+        <span class="action-title">
+          <span id="tun-all-label">TUN ALL</span>
+          <span class="key-badge">SPACE</span>
+        </span>
+        <span class="action-cost" id="tun-all-sub">Retract into DSUP glass</span>
+      </button>
+
+      <button id="btn-hatch" class="action-btn" type="button">
+        <span class="action-title">HATCH BEAR</span>
+        <span class="action-cost" id="cost-hatch">18 Water • 22 Moss</span>
+      </button>
+
+      <button id="btn-moss" class="action-btn" type="button">
+        <span class="action-title">EXPAND MOSS</span>
+        <span class="action-cost" id="cost-moss">15 Water • 25 Moss</span>
+      </button>
+
+      <button id="btn-dsup" class="action-btn" type="button">
+        <span class="action-title" id="label-dsup">DSUP GLASS Lv.1</span>
+        <span class="action-cost" id="cost-dsup">20 Water • 20 Moss</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="modal-card">
+      <h1 class="game-title">Tardigrade Tun Colony</h1>
+      <p class="game-subtitle">
+        Guide your pastel water bears across a living moss slide. Retract into vitrified <strong>DSUP glass tuns</strong> before shocks hit, then rehydrate when fresh water returns!
+      </p>
+      <div class="shock-legend">
+        <div class="legend-chip chip-heat">
+          <strong>Desiccation</strong>
+          Dries droplets &amp; drains water
+        </div>
+        <div class="legend-chip chip-ice">
+          <strong>Deep Freeze</strong>
+          Frosts active water bears
+        </div>
+        <div class="legend-chip chip-uv">
+          <strong>Solar UV</strong>
+          Blasts unshielded cells
+        </div>
+      </div>
+      <button id="btn-start" class="cta-btn" type="button" disabled>LOADING...</button>
+      <div class="record-line" id="title-record">Tap any water bear or press SPACE to toggle Tun State</div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="modal-backdrop hud-hidden">
+    <div class="modal-card">
+      <h2 class="game-title">Colony Dormant</h2>
+      <p class="game-subtitle">The microscope slide fell silent, but new spores await rehydration.</p>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="s-label">Cycles Survived</div>
+          <div class="s-val" id="go-cycles">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Survival Score</div>
+          <div class="s-val" id="go-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Peak Colony</div>
+          <div class="s-val" id="go-peak">3</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Best Cycles</div>
+          <div class="s-val" id="go-best">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="cta-btn" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

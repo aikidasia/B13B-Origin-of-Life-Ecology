@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Supercolony Atlas</title>
+  <style>
+    @font-face {
+      font-family: 'AtlasDisplay';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'AtlasMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-ocean: #1b2a30;
+      --plate-bg: rgba(17, 27, 32, 0.88);
+      --plate-border: rgba(154, 198, 194, 0.28);
+      --accent-amber: #f0b354;
+      --accent-teal: #58c9b9;
+      --accent-coral: #e86a58;
+      --accent-violet: #a78bfa;
+      --text-main: #edf3f1;
+      --text-dim: #9ab2b0;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-ocean);
+      color: var(--text-main);
+      font-family: 'AtlasMono', monospace;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-left: 52px; /* Safe clearance for host Play menu */
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 2px 8px;
+      border-right: 1px solid rgba(154, 198, 194, 0.16);
+    }
+    .stat-pill:last-child {
+      border-right: none;
+    }
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+    .stat-value {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 17px;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-rate {
+      font-size: 12px;
+      color: var(--accent-teal);
+    }
+    .stat-rate.neg {
+      color: var(--accent-coral);
+    }
+    .stat-value.amber { color: var(--accent-amber); }
+    .stat-value.teal { color: var(--accent-teal); }
+    .stat-value.coral { color: var(--accent-coral); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--plate-bg);
+      color: var(--text-main);
+      border: 1px solid var(--plate-border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      min-height: 38px;
+      min-width: 38px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: rgba(34, 54, 62, 0.95);
+      border-color: var(--accent-teal);
+      outline: none;
+    }
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Alert Banner */
+    #alert-banner {
+      align-self: center;
+      margin-top: auto;
+      margin-bottom: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(20, 30, 36, 0.92);
+      border: 1px solid rgba(240, 179, 84, 0.55);
+      color: var(--accent-amber);
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: none;
+      text-align: center;
+      max-width: 90vw;
+    }
+    #alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #alert-banner.danger {
+      border-color: rgba(232, 106, 88, 0.7);
+      color: #ff9c8e;
+    }
+    #alert-banner.rain {
+      border-color: rgba(102, 187, 238, 0.7);
+      color: #8fd4ff;
+    }
+
+    /* Bottom Evolution Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      transition: opacity 0.25s ease;
+    }
+
+    .sector-badge {
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      pointer-events: auto;
+      max-width: 240px;
+    }
+    .sector-title {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      color: var(--accent-teal);
+      text-transform: uppercase;
+    }
+    .sector-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .evo-bar {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      margin-left: auto;
+    }
+
+    .evo-btn {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 158px;
+      padding: 8px 11px;
+      background: var(--plate-bg);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .evo-btn:hover:not(:disabled), .evo-btn:focus-visible:not(:disabled) {
+      border-color: var(--accent-amber);
+      background: rgba(34, 52, 58, 0.95);
+      outline: none;
+    }
+    .evo-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .evo-btn:disabled {
+      opacity: 0.52;
+      cursor: default;
+    }
+    .evo-btn.ready {
+      border-color: rgba(240, 179, 84, 0.65);
+    }
+    .evo-btn.maxed {
+      border-color: rgba(88, 201, 185, 0.55);
+      opacity: 0.85;
+    }
+
+    .evo-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+    .evo-name {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+    .evo-cost {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 12px;
+      color: var(--accent-amber);
+      white-space: nowrap;
+    }
+    .evo-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.25;
+    }
+    .evo-pips {
+      display: flex;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .evo-pip {
+      height: 4px;
+      flex: 1;
+      border-radius: 2px;
+      background: rgba(154, 198, 194, 0.2);
+    }
+    .evo-pip.filled {
+      background: var(--accent-teal);
+    }
+
+    /* Fullscreen Overlays (Title, Help, Pause, Victory, Defeat) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(16, 28, 33, 0.58) 0%, rgba(11, 19, 23, 0.84) 100%);
+      pointer-events: auto;
+      z-index: 20;
+      transition: opacity 0.25s ease;
+    }
+    .overlay-backdrop.hidden {
+      display: none;
+    }
+
+    .atlas-card {
+      width: min(560px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: rgba(17, 28, 34, 0.94);
+      border: 1px solid rgba(154, 198, 194, 0.38);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+      position: relative;
+    }
+
+    .atlas-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-teal);
+      margin-bottom: 6px;
+    }
+
+    .atlas-title {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      margin: 0 0 10px 0;
+      text-transform: uppercase;
+    }
+
+    .atlas-subtitle {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-dim);
+      margin: 0 0 18px 0;
+    }
+
+    .sector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .sector-opt {
+      background: rgba(26, 42, 49, 0.8);
+      border: 1px solid rgba(154, 198, 194, 0.25);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .sector-opt:hover, .sector-opt:focus-visible {
+      border-color: var(--accent-teal);
+      outline: none;
+    }
+    .sector-opt.selected {
+      border-color: var(--accent-amber);
+      background: rgba(44, 62, 68, 0.92);
+    }
+    .sector-opt-name {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 14px;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .sector-opt-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+    .sector-cleared {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(88, 201, 185, 0.2);
+      color: var(--accent-teal);
+    }
+
+    .guide-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .guide-item {
+      background: rgba(25, 40, 47, 0.72);
+      border: 1px solid rgba(154, 198, 194, 0.18);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-dim);
+    }
+    .guide-item strong {
+      display: block;
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 13px;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .primary-btn {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #f0b354 0%, #d98d36 100%);
+      color: #132025;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(240, 179, 84, 0.3);
+      transition: transform 0.12s, filter 0.15s;
+    }
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.08);
+      outline: none;
+    }
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      font-family: 'AtlasDisplay', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(28, 44, 52, 0.85);
+      color: var(--text-main);
+      border: 1px solid var(--plate-border);
+      border-radius: 10px;
+      padding: 11px 18px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .secondary-btn:hover {
+      border-color: var(--accent-teal);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 14px 0 18px 0;
+    }
+    .summary-box {
+      background: rgba(24, 38, 45, 0.8);
+      border: 1px solid rgba(154, 198, 194, 0.22);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .summary-box .stat-value {
+      display: block;
+      font-size: 20px;
+      margin-top: 2px;
+    }
+
+    /* Compact phone landscape & narrower editor pane adjustments */
+    @media (max-width: 900px), (max-height: 480px) {
+      #ui-layer {
+        padding: 8px 10px;
+      }
+      #hud-top {
+        padding-left: 50px;
+        gap: 6px;
+      }
+      .telemetry-strip {
+        padding: 4px 8px;
+        gap: 4px;
+      }
+      .stat-pill {
+        padding: 1px 6px;
+        gap: 4px;
+      }
+      .stat-label {
+        font-size: 10px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
+      .sector-badge {
+        display: none;
+      }
+      .evo-bar {
+        width: 100%;
+        justify-content: center;
+      }
+      .evo-btn {
+        min-width: 0;
+        flex: 1;
+        padding: 6px 8px;
+        min-height: 44px;
+      }
+      .evo-desc {
+        display: none;
+      }
+      .atlas-card {
+        padding: 16px 18px;
+      }
+      .guide-list {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hud-hidden">
+      <div class="telemetry-strip" aria-label="Colony telemetry">
+        <div class="stat-pill">
+          <span class="stat-label">Food</span>
+          <span id="stat-food" class="stat-value amber">120</span>
+          <span id="stat-food-rate" class="stat-rate">+0.0/s</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Coverage</span>
+          <span id="stat-coverage" class="stat-value teal">0%</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Skirmishes</span>
+          <span id="stat-skirmishes" class="stat-value">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Resistance</span>
+          <span id="stat-resistance" class="stat-value coral">0%</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-help" class="icon-btn" type="button" title="Field Guide">?</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">SFX</button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause">II</button>
+      </div>
+    </div>
+
+    <!-- Contextual Alert Banner -->
+    <div id="alert-banner" role="status" aria-live="polite"></div>
+
+    <!-- Bottom HUD -->
+    <div id="hud-bottom" class="hud-hidden">
+      <div class="sector-badge">
+        <div id="hud-sector-name" class="sector-title">Sector I</div>
+        <div id="hud-sector-hint" class="sector-hint">Drag or tap nodes to link scent corridors. Tap a trail to prune it.</div>
+        <div class="sector-hint" style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 7px; font-size: 10px;">
+          <span style="color: #f0b354;">⬡ Sugar</span>
+          <span style="color: #ef8d7d;">◆ Protein</span>
+          <span style="color: #6fe0cf;">◎ Nest</span>
+          <span style="color: #e86a58;">⬠ Native</span>
+        </div>
+      </div>
+
+      <div class="evo-bar" aria-label="Hydrocarbon Blend Evolutions">
+        <button id="evo-shift" class="evo-btn" type="button">
+          <div class="evo-head">
+            <span class="evo-name">Cuticular Shift</span>
+            <span id="evo-shift-cost" class="evo-cost">45</span>
+          </div>
+          <div class="evo-desc">Cut skirmish drain &amp; bypass native scents</div>
+          <div id="evo-shift-pips" class="evo-pips">
+            <span class="evo-pip"></span><span class="evo-pip"></span><span class="evo-pip"></span>
+          </div>
+        </button>
+
+        <button id="evo-mask" class="evo-btn" type="button">
+          <div class="evo-head">
+            <span class="evo-name">Pheromone Mask</span>
+            <span id="evo-mask-cost" class="evo-cost">40</span>
+          </div>
+          <div class="evo-desc">+Range &amp; lower trail upkeep cost</div>
+          <div id="evo-mask-pips" class="evo-pips">
+            <span class="evo-pip"></span><span class="evo-pip"></span><span class="evo-pip"></span>
+          </div>
+        </button>
+
+        <button id="evo-resilience" class="evo-btn" type="button">
+          <div class="evo-head">
+            <span class="evo-name">Trail Resilience</span>
+            <span id="evo-resilience-cost" class="evo-cost">50</span>
+          </div>
+          <div class="evo-desc">Shield trails from seasonal rainstorms</div>
+          <div id="evo-resilience-pips" class="evo-pips">
+            <span class="evo-pip"></span><span class="evo-pip"></span><span class="evo-pip"></span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="overlay-title" class="overlay-backdrop">
+    <div class="atlas-card">
+      <div class="atlas-eyebrow">Myrmecology Field Atlas // Linepithema Supercolony</div>
+      <h1 class="atlas-title">Supercolony Atlas</h1>
+      <p class="atlas-subtitle">
+        Link continental resource nodes with pulsing hydrocarbon-scent corridors, evolve chemical blends to bypass native defenses, and adapt to seasonal rainstorms and urban paving.
+      </p>
+
+      <div id="sector-selector" class="sector-grid"></div>
+
+      <div class="card-actions">
+        <button id="btn-start" class="primary-btn" type="button">Begin Mapping</button>
+        <button id="btn-title-guide" class="secondary-btn" type="button">Field Guide</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Field Guide / Help Modal -->
+  <div id="overlay-guide" class="overlay-backdrop hidden">
+    <div class="atlas-card">
+      <div class="atlas-eyebrow">Field Protocol</div>
+      <h2 class="atlas-title" style="font-size: 26px;">How to Map the Supercolony</h2>
+      <div class="guide-list">
+        <div class="guide-item">
+          <strong>1. Link Scent Corridors</strong>
+          Drag from any amber colonized node to a nearby node (or tap source, then tap target). Tap an existing trail to prune it.
+        </div>
+        <div class="guide-item">
+          <strong>2. Balance Food &amp; Upkeep</strong>
+          Sugar Groves (gold) &amp; Protein Sites (coral) generate food. Nesting Sites (teal) relay supply and boost Coverage %.
+        </div>
+        <div class="guide-item">
+          <strong>3. Evolve Hydrocarbons</strong>
+          Spend food on <em>Cuticular Shift</em> (quells native skirmishes), <em>Pheromone Mask</em> (range &amp; upkeep), and <em>Trail Resilience</em> (rain defense).
+        </div>
+        <div class="guide-item">
+          <strong>4. Survive Hazards</strong>
+          Rainstorms wash away unshielded trails. Urban paving seals highlighted nodes—build detours before concrete sets!
+        </div>
+      </div>
+      <div class="card-actions">
+        <button id="btn-guide-close" class="primary-btn" type="button">Return to Atlas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="overlay-pause" class="overlay-backdrop hidden">
+    <div class="atlas-card" style="max-width: 400px;">
+      <div class="atlas-eyebrow">Simulation Paused</div>
+      <h2 class="atlas-title" style="font-size: 28px;">Field Notes</h2>
+      <p class="atlas-subtitle">Corridor telemetry is frozen. Resume mapping or switch sectors.</p>
+      <div class="card-actions">
+        <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+        <button id="btn-restart-pause" class="secondary-btn" type="button">Restart</button>
+        <button id="btn-menu-pause" class="secondary-btn" type="button">Sectors</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Overlay -->
+  <div id="overlay-end" class="overlay-backdrop hidden">
+    <div class="atlas-card">
+      <div id="end-eyebrow" class="atlas-eyebrow">Sector Complete</div>
+      <h2 id="end-title" class="atlas-title" style="font-size: 32px;">Mega-Colony Unity</h2>
+      <p id="end-subtitle" class="atlas-subtitle"></p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <span class="stat-label">Coverage</span>
+          <span id="end-coverage" class="stat-value teal">0%</span>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Food Left</span>
+          <span id="end-food" class="stat-value amber">0</span>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Score</span>
+          <span id="end-score" class="stat-value">0</span>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button id="btn-end-primary" class="primary-btn" type="button">Next Sector</button>
+        <button id="btn-end-retry" class="secondary-btn" type="button">Replay</button>
+        <button id="btn-end-menu" class="secondary-btn" type="button">All Sectors</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

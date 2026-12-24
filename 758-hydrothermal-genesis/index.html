@@ -1,0 +1,818 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Hydrothermal Genesis</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #050a1c;
+      --panel-bg: rgba(7, 16, 38, 0.82);
+      --panel-border: rgba(20, 241, 217, 0.34);
+      --teal: #14f1d9;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --magenta: #ff4d94;
+      --gold: #ffd166;
+      --sulfur: #bef264;
+      --danger: #fb7185;
+      --text-main: #ecfeff;
+      --text-muted: #94b8c8;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-right: max(14px, env(safe-area-inset-right));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(14px, env(safe-area-inset-left));
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* HUD Top Row */
+    #hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(20, 241, 217, 0.16);
+      pointer-events: auto;
+    }
+
+    #stats-panel {
+      min-width: 262px;
+      max-width: 315px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 12px;
+    }
+
+    .stat-value {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-main);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .stat-value.optimal { color: var(--teal); }
+    .stat-value.warn { color: var(--amber); }
+    .stat-value.danger { color: var(--danger); }
+    .stat-value.gold { color: var(--gold); }
+
+    .bar-track {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(15, 29, 64, 0.9);
+      border: 1px solid rgba(148, 184, 200, 0.22);
+      overflow: hidden;
+    }
+
+    .bar-optimal-zone {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 56%;
+      width: 26%;
+      background: rgba(20, 241, 217, 0.22);
+      border-left: 1px dashed rgba(20, 241, 217, 0.7);
+      border-right: 1px dashed rgba(20, 241, 217, 0.7);
+      pointer-events: none;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 999px;
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+
+    #ph-bar { background: linear-gradient(90deg, #38bdf8, #14f1d9); }
+    #integrity-bar { background: linear-gradient(90deg, #10b981, #14f1d9); }
+    #integrity-bar.hardened { background: linear-gradient(90deg, #f59e0b, #ffd166); box-shadow: 0 0 10px rgba(255, 209, 102, 0.7); }
+    #integrity-bar.low { background: linear-gradient(90deg, #e11d48, #fb7185); }
+
+    .energy-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 2px;
+      border-top: 1px solid rgba(20, 241, 217, 0.15);
+      font-size: 13px;
+    }
+
+    .atp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .rep-pill {
+      color: var(--magenta);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    /* Sulfur Warning Banner (top-center) */
+    #sulfur-banner {
+      align-self: flex-start;
+      background: rgba(34, 48, 12, 0.92);
+      border: 1.5px solid var(--sulfur);
+      border-radius: 10px;
+      padding: 8px 16px;
+      text-align: center;
+      box-shadow: 0 0 22px rgba(190, 242, 100, 0.38);
+      animation: pulseWarn 0.7s infinite alternate;
+      pointer-events: none;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); box-shadow: 0 0 12px rgba(190, 242, 100, 0.35); }
+      to { transform: scale(1.03); box-shadow: 0 0 26px rgba(190, 242, 100, 0.75); }
+    }
+
+    #sulfur-banner-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--sulfur);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    #sulfur-banner-sub {
+      font-size: 12px;
+      color: #ecfccb;
+      margin-top: 2px;
+    }
+
+    /* Top-Right Milestone + Audio Panel */
+    #right-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 280px;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 36px;
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.15s, background 0.15s;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--teal);
+      background: rgba(20, 241, 217, 0.16);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    #milestone-panel {
+      width: 248px;
+      padding: 9px 12px;
+    }
+
+    .milestone-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    #milestone-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .ms-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .ms-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(148, 184, 200, 0.5);
+      background: transparent;
+    }
+
+    .ms-item.active {
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    .ms-item.active .ms-dot {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.35);
+      box-shadow: 0 0 8px rgba(255, 209, 102, 0.7);
+    }
+
+    .ms-item.done {
+      color: var(--teal);
+    }
+
+    .ms-item.done .ms-dot {
+      border-color: var(--teal);
+      background: var(--teal);
+      box-shadow: 0 0 8px rgba(20, 241, 217, 0.8);
+    }
+
+    .ms-prog {
+      margin-left: auto;
+      font-size: 11px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    /* Bottom Control Dock */
+    #hud-bottom {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      width: 100%;
+    }
+
+    #control-dock {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .valve-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: rgba(12, 26, 58, 0.72);
+      border: 1px solid rgba(148, 184, 200, 0.22);
+    }
+
+    .valve-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 72px;
+    }
+
+    .valve-name {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .valve-name.alk { color: var(--teal); }
+    .valve-name.acid { color: var(--amber); }
+    .valve-name.focus { color: var(--magenta); }
+
+    .valve-readout {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .step-btn {
+      min-width: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1px solid rgba(20, 241, 217, 0.38);
+      background: rgba(20, 241, 217, 0.12);
+      color: var(--text-main);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, transform 0.08s;
+    }
+
+    .step-btn:hover { background: rgba(20, 241, 217, 0.26); }
+    .step-btn:active { transform: scale(0.93); }
+
+    .step-btn.amber {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+    }
+    .step-btn.amber:hover { background: rgba(245, 158, 11, 0.28); }
+
+    .mode-btn {
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 77, 148, 0.48);
+      background: rgba(255, 77, 148, 0.16);
+      color: var(--text-main);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      text-transform: uppercase;
+    }
+    .mode-btn:hover { background: rgba(255, 77, 148, 0.3); }
+
+    #harden-btn {
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(20, 241, 217, 0.22));
+      color: var(--gold);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.25);
+      transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
+    }
+
+    #harden-btn:hover:not(:disabled) {
+      box-shadow: 0 0 22px rgba(255, 209, 102, 0.55);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.42), rgba(20, 241, 217, 0.34));
+    }
+
+    #harden-btn:active:not(:disabled) { transform: scale(0.96); }
+
+    #harden-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: rgba(148, 184, 200, 0.3);
+      color: var(--text-muted);
+      box-shadow: none;
+    }
+
+    #harden-btn.urgent {
+      border-color: var(--sulfur);
+      color: #ecfccb;
+      background: linear-gradient(135deg, rgba(163, 230, 53, 0.42), rgba(20, 241, 217, 0.32));
+      animation: pulseWarn 0.55s infinite alternate;
+    }
+
+    /* Fullscreen Modal Overlays (Title, Victory, Collapse) */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(7, 20, 48, 0.42), rgba(4, 9, 24, 0.82));
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(540px, 94vw);
+      background: rgba(6, 15, 36, 0.88);
+      border: 1.5px solid rgba(20, 241, 217, 0.48);
+      border-radius: 18px;
+      padding: 26px 28px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 56px rgba(0, 0, 0, 0.72), 0 0 40px rgba(20, 241, 217, 0.16);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 6px;
+    }
+
+    .title-h1 {
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      background: linear-gradient(180deg, #ecfeff 0%, #5eead4 55%, #14f1d9 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 4px 24px rgba(20, 241, 217, 0.28);
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      font-size: 15px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    .pill-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .info-pill {
+      background: rgba(12, 27, 60, 0.76);
+      border: 1px solid rgba(148, 184, 200, 0.24);
+      border-radius: 10px;
+      padding: 10px 11px;
+    }
+
+    .info-pill strong {
+      display: block;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+
+    .info-pill span {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+      display: block;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .primary-cta {
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 12px;
+      border: 1.5px solid var(--teal);
+      background: linear-gradient(135deg, #0d9488, #0891b2);
+      color: #ffffff;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(20, 241, 217, 0.42);
+      transition: transform 0.12s, box-shadow 0.15s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.12);
+      box-shadow: 0 0 32px rgba(20, 241, 217, 0.68);
+    }
+
+    .primary-cta:active { transform: scale(0.96); }
+
+    .secondary-cta {
+      min-height: 48px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 209, 102, 0.55);
+      background: rgba(255, 209, 102, 0.14);
+      color: var(--gold);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .secondary-cta:hover { background: rgba(255, 209, 102, 0.25); }
+
+    .hint-foot {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .stats-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 22px;
+    }
+
+    .sum-box {
+      background: rgba(12, 27, 60, 0.78);
+      border: 1px solid rgba(20, 241, 217, 0.25);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+
+    .sum-box .num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+
+    .sum-box .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Compact responsive adjustments for editor pane (~820px) and phone landscape (844x390) */
+    @media (max-height: 480px), (max-width: 880px) {
+      #stats-panel { min-width: 200px; padding: 7px 10px; gap: 5px; }
+      #milestone-panel { width: 206px; padding: 7px 10px; }
+      .ms-item { font-size: 11px; }
+      #control-dock { gap: 6px; padding: 6px 10px; }
+      .valve-ctrl { padding: 3px 6px; gap: 4px; }
+      .valve-meta { min-width: 58px; }
+      .step-btn { min-width: 34px; min-height: 34px; }
+      #harden-btn { min-height: 38px; padding: 6px 12px; font-size: 12px; }
+      .modal-card { padding: 16px 18px; }
+      .pill-grid { gap: 7px; margin-bottom: 14px; }
+      .info-pill { padding: 7px 8px; }
+      .subtitle { font-size: 13px; margin-bottom: 12px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-overlay">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div id="stats-panel" class="hud-card">
+        <div class="stat-row">
+          <div class="stat-header">
+            <span class="stat-label">Proton ΔpH</span>
+            <span id="ph-value" class="stat-value optimal">4.1 · OPTIMAL</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-optimal-zone"></div>
+            <div id="ph-bar" class="bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-header">
+            <span class="stat-label">Membrane</span>
+            <span id="integrity-value" class="stat-value">100%</span>
+          </div>
+          <div class="bar-track">
+            <div id="integrity-bar" class="bar-fill" style="width:100%"></div>
+          </div>
+        </div>
+
+        <div class="energy-line">
+          <span class="atp-pill">⚡ <span id="atp-value">20</span> ATP</span>
+          <span class="rep-pill">🧬 <span id="rep-value">0 / 3</span> Divisions</span>
+        </div>
+      </div>
+
+      <div id="sulfur-banner" class="hidden">
+        <div id="sulfur-banner-title">⚠ TOXIC SULFUR SPIKE INCOMING</div>
+        <div id="sulfur-banner-sub">Harden Membrane (25 ATP) · <span id="sulfur-timer">3.5s</span></div>
+      </div>
+
+      <div id="right-hud">
+        <div class="top-actions">
+          <button id="mute-btn" class="icon-btn" type="button" aria-label="Toggle Audio">🔊 AUDIO</button>
+          <button id="reset-btn" class="icon-btn" type="button" aria-label="Restart">↻ RESET</button>
+        </div>
+        <div id="milestone-panel" class="hud-card">
+          <div class="milestone-title">
+            <span>Abiogenesis Milestones</span>
+            <span id="ms-count">0 / 5</span>
+          </div>
+          <div id="milestone-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Control Dock -->
+    <div id="hud-bottom" class="hidden">
+      <div id="control-dock">
+        <div class="valve-ctrl">
+          <button id="alk-dec" class="step-btn" type="button" aria-label="Decrease Alkaline Flow">−</button>
+          <div class="valve-meta">
+            <span class="valve-name alk">Alkaline</span>
+            <span id="alk-val" class="valve-readout">pH 10.2</span>
+          </div>
+          <button id="alk-inc" class="step-btn" type="button" aria-label="Increase Alkaline Flow">+</button>
+        </div>
+
+        <div class="valve-ctrl">
+          <button id="acid-dec" class="step-btn amber" type="button" aria-label="Decrease Seawater Intake">−</button>
+          <div class="valve-meta">
+            <span class="valve-name acid">Seawater</span>
+            <span id="acid-val" class="valve-readout">pH 6.0</span>
+          </div>
+          <button id="acid-inc" class="step-btn amber" type="button" aria-label="Increase Seawater Intake">+</button>
+        </div>
+
+        <div class="valve-ctrl">
+          <div class="valve-meta">
+            <span class="valve-name focus">Flux Focus</span>
+            <span id="focus-val" class="valve-readout">BALANCED</span>
+          </div>
+          <button id="focus-cycle" class="mode-btn" type="button">CYCLE</button>
+        </div>
+
+        <button id="harden-btn" type="button">🛡 HARDEN (25 ATP)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-screen" class="screen-overlay">
+    <div class="modal-card">
+      <div class="eyebrow">Hadean Eon · 4.0 Billion Years Ago</div>
+      <h1 class="title-h1">HYDROTHERMAL GENESIS</h1>
+      <p class="subtitle">Route warm alkaline vent fluids against acidic ancient seawater to power natural proton pumps, polymerize RNA, and spark the first self-replicating protocells.</p>
+      <div class="pill-grid">
+        <div class="info-pill">
+          <strong style="color:var(--teal)">1. Proton Pumps</strong>
+          <span>Balance Alkaline &amp; Seawater valves to hold ΔpH in the teal zone.</span>
+        </div>
+        <div class="info-pill">
+          <strong style="color:var(--magenta)">2. Spark Life</strong>
+          <span>Encapsulate RNA in lipid bubbles &amp; tap pulsing cores to divide.</span>
+        </div>
+        <div class="info-pill">
+          <strong style="color:var(--sulfur)">3. Defend</strong>
+          <span>Spend 25 ATP to harden membranes before toxic sulfur spikes hit.</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="start-btn" class="primary-cta" type="button" disabled>LOADING ABYSS…</button>
+      </div>
+      <div id="control-hint" class="hint-foot">Click valves or use keys A/D (Alkaline), Q/E (Seawater), W (Flux), SPACE (Harden)</div>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-screen" class="screen-overlay hidden">
+    <div class="modal-card">
+      <div class="eyebrow" style="color:var(--gold)">Abiogenesis Achieved</div>
+      <h1 class="title-h1">SELF-REPLICATION IGNITED!</h1>
+      <p class="subtitle">Chemistry has crossed the threshold into biology. Stable lipid-encapsulated RNA protocells are multiplying inside the porous mineral chimney.</p>
+      <div class="stats-summary">
+        <div class="sum-box"><div id="win-time" class="num">0:00</div><div class="lbl">Time</div></div>
+        <div class="sum-box"><div id="win-reps" class="num">3</div><div class="lbl">Divisions</div></div>
+        <div class="sum-box"><div id="win-deflects" class="num">0</div><div class="lbl">Spikes Deflected</div></div>
+      </div>
+      <div class="cta-row">
+        <button id="continue-btn" class="secondary-cta" type="button">Continue Experimenting</button>
+        <button id="win-replay-btn" class="primary-cta" type="button">New Experiment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapse / Game Over Overlay -->
+  <div id="gameover-screen" class="screen-overlay hidden">
+    <div class="modal-card" style="border-color: rgba(251, 113, 133, 0.55)">
+      <div class="eyebrow" style="color:var(--danger)">Chimney Membrane Collapsed</div>
+      <h1 class="title-h1" style="background:linear-gradient(180deg,#ffe4e6,#fb7185);-webkit-background-clip:text;background-clip:text;">GRADIENT LOST</h1>
+      <p class="subtitle">Corrosive hydrogen sulfide breached the porous mineral walls before self-replication stabilized. Reset the hydrothermal vent to try again.</p>
+      <div class="stats-summary">
+        <div class="sum-box"><div id="lose-ms" class="num">0 / 5</div><div class="lbl">Milestones</div></div>
+        <div class="sum-box"><div id="lose-rna" class="num">0</div><div class="lbl">RNA Strands</div></div>
+        <div class="sum-box"><div id="lose-reps" class="num">0</div><div class="lbl">Divisions</div></div>
+      </div>
+      <div class="cta-row">
+        <button id="retry-btn" class="primary-cta" type="button">Retry Experiment</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

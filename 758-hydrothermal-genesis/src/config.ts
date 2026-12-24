@@ -1,0 +1,55 @@
+export const SIM_CONFIG = {
+  // Proton gradient (delta pH) sweet spot
+  OPTIMAL_DELTA_MIN: 3.4,
+  OPTIMAL_DELTA_MAX: 4.9,
+  MAX_DELTA_PH: 6.0,
+
+  // Starting state
+  START_ATP: 24,
+  MAX_ATP: 150,
+  START_INTEGRITY: 100,
+
+  // Membrane hardening
+  HARDEN_COST: 25,
+  HARDEN_DURATION: 5.5,
+
+  // Rates
+  ATP_RATE_OPTIMAL: 6.8,
+  ATP_RATE_SUBOPTIMAL: 1.5,
+  RNA_SYNTH_COST: 12,
+  RNA_RATE_BASE: 0.24,
+  LIPID_SPAWN_INTERVAL: 2.3,
+  MAX_RNA: 6,
+  MAX_LIPIDS: 7,
+  MAX_PROTOCELLS: 5,
+
+  // Protocell energy
+  PROTOCELL_CHARGE_RATE: 11.5,
+  PULSING_THRESHOLD: 78,
+  AUTO_REPLICATE_THRESHOLD: 100,
+
+  // Sulfur spikes
+  FIRST_SULFUR_DELAY: 14.0,
+  SULFUR_COOLDOWN_MIN: 14.0,
+  SULFUR_COOLDOWN_MAX: 20.0,
+  SULFUR_WARNING_DURATION: 3.8,
+  SULFUR_ERUPT_DURATION: 2.0,
+  SULFUR_DAMAGE: 24,
+
+  // Milestone targets
+  MS_GRADIENT_SECONDS: 4.0,
+  MS_RNA_COUNT: 3,
+  MS_ENCAPSULATE_COUNT: 2,
+  MS_REPLICATE_COUNT: 3,
+} as const;
+
+export const COLORS = {
+  TEAL: '#14f1d9',
+  CYAN: '#38bdf8',
+  AMBER: '#f59e0b',
+  MAGENTA: '#ff4d94',
+  GOLD: '#ffd166',
+  SULFUR: '#bef264',
+  DANGER: '#fb7185',
+  WHITE: '#ecfeff',
+} as const;

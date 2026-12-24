@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fungal Nest Architects</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-cream: #fbf4e6;
+      --panel-bg: rgba(42, 29, 24, 0.88);
+      --panel-soft: rgba(58, 40, 32, 0.92);
+      --border-warm: rgba(240, 212, 174, 0.32);
+      --text-cream: #fdf6e9;
+      --text-muted: #d7c3a8;
+      --mint: #6ef3d6;
+      --mint-deep: #24b89b;
+      --terracotta: #e37b5b;
+      --ochre: #efb85c;
+      --sage: #8bc48a;
+      --mold: #d95ce0;
+      --danger: #f26464;
+      --font-display: 'LilitaOne', sans-serif;
+      --font-body: 'VarelaRound', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #3d281f;
+      font-family: var(--font-body);
+      color: var(--text-cream);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry Strip */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-warm);
+      border-radius: 999px;
+      padding: 5px 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+      font-size: 13px;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      color: var(--text-cream);
+    }
+
+    .stat-value.mint { color: var(--mint); }
+    .stat-value.ochre { color: var(--ochre); }
+    .stat-value.sage { color: var(--sage); }
+    .stat-value.danger { color: var(--danger); }
+    .stat-value.mold { color: var(--mold); }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.ants { background: var(--terracotta); }
+    .dot.gardens { background: var(--mint); box-shadow: 0 0 6px var(--mint); }
+    .dot.biomass { background: var(--sage); }
+    .dot.co2 { background: var(--ochre); }
+    .dot.mold { background: var(--mold); box-shadow: 0 0 6px var(--mold); }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-warm);
+      color: var(--text-cream);
+      font-family: var(--font-display);
+      font-size: 13px;
+      padding: 6px 11px;
+      min-height: 34px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .icon-btn:hover {
+      background: var(--panel-soft);
+      border-color: var(--ochre);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.active {
+      background: rgba(24, 62, 54, 0.92);
+      border-color: var(--mint);
+      color: #c8fff1;
+    }
+
+    /* Toast Banner */
+    #toast-area {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: min(460px, 86vw);
+    }
+
+    .toast-pill {
+      background: rgba(36, 24, 19, 0.92);
+      border: 1px solid var(--border-warm);
+      color: var(--text-cream);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      animation: fadeSlideIn 0.2s ease-out;
+    }
+
+    .toast-pill.warn {
+      border-color: var(--mold);
+      color: #f9c8ff;
+    }
+
+    .toast-pill.good {
+      border-color: var(--mint);
+      color: #c8fff1;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Chamber Inspector Card */
+    #inspector-card {
+      position: fixed;
+      top: 60px;
+      right: max(12px, env(safe-area-inset-right));
+      width: 224px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-warm);
+      border-radius: 14px;
+      padding: 10px 12px;
+      pointer-events: auto;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      z-index: 14;
+    }
+
+    .insp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .insp-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--ochre);
+      margin: 0;
+    }
+
+    .insp-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 6px;
+      line-height: 1;
+    }
+
+    .insp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      margin: 4px 0 2px;
+      color: var(--text-cream);
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-bottom: 5px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .insp-action {
+      width: 100%;
+      margin-top: 6px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--mint);
+      background: rgba(36, 184, 155, 0.24);
+      color: var(--mint);
+      font-family: var(--font-display);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .insp-action:hover {
+      background: rgba(36, 184, 155, 0.38);
+    }
+
+    /* Bottom Dock */
+    #bottom-dock {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      width: 100%;
+    }
+
+    .dock-panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-warm);
+      border-radius: 14px;
+      padding: 8px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .dock-heading {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 6px 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Caste Allocation Grid */
+    #caste-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(112px, 1fr));
+      gap: 6px;
+    }
+
+    .caste-card {
+      background: rgba(255, 245, 230, 0.06);
+      border: 1px solid rgba(240, 212, 174, 0.18);
+      border-radius: 10px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .caste-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .caste-name {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--text-cream);
+      white-space: nowrap;
+    }
+
+    .caste-tag {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.15;
+    }
+
+    .caste-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-warm);
+      background: rgba(255, 244, 224, 0.1);
+      color: var(--text-cream);
+      font-family: var(--font-display);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .step-btn:hover {
+      background: rgba(239, 184, 92, 0.28);
+      border-color: var(--ochre);
+    }
+
+    .step-btn:active {
+      transform: scale(0.92);
+    }
+
+    .caste-count {
+      font-family: var(--font-display);
+      font-size: 17px;
+      min-width: 24px;
+      text-align: center;
+    }
+
+    /* Dig Tools */
+    #tool-grid {
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 6px;
+    }
+
+    .tool-btn {
+      background: rgba(255, 245, 230, 0.07);
+      border: 1px solid rgba(240, 212, 174, 0.22);
+      border-radius: 10px;
+      padding: 7px 10px;
+      color: var(--text-cream);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 78px;
+      transition: all 0.12s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--ochre);
+      background: rgba(239, 184, 92, 0.16);
+    }
+
+    .tool-btn.active {
+      border-color: var(--mint);
+      background: rgba(36, 184, 155, 0.28);
+      box-shadow: 0 0 12px rgba(110, 243, 214, 0.22);
+    }
+
+    .tool-label {
+      font-family: var(--font-display);
+      font-size: 13px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      font-size: 10px;
+      color: var(--ochre);
+      white-space: nowrap;
+    }
+
+    /* Fullscreen Modals (Title / Victory / Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(32, 20, 15, 0.42), rgba(22, 13, 10, 0.72));
+      pointer-events: auto;
+      z-index: 30;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: min(490px, 94vw);
+      background: linear-gradient(160deg, rgba(56, 38, 30, 0.96), rgba(37, 24, 19, 0.97));
+      border: 2px solid rgba(239, 184, 92, 0.55);
+      border-radius: 22px;
+      padding: 22px 24px 20px;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.52);
+    }
+
+    .modal-kicker {
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--mint);
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 40px);
+      line-height: 1.05;
+      margin: 0 0 8px;
+      color: var(--bg-cream);
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .modal-subtitle {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin: 0 0 14px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 0 0 16px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(255, 244, 224, 0.06);
+      border: 1px solid rgba(240, 212, 174, 0.18);
+      border-radius: 11px;
+      padding: 8px 9px;
+    }
+
+    .legend-item strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--ochre);
+      margin-bottom: 2px;
+    }
+
+    .legend-item span {
+      display: block;
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--text-cream);
+    }
+
+    .primary-btn {
+      font-family: var(--font-display);
+      font-size: 20px;
+      letter-spacing: 0.04em;
+      padding: 12px 30px;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 2px solid #9ffbe6;
+      background: linear-gradient(180deg, #3bd6b4, #1f9e84);
+      color: #102620;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #136352, 0 10px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:active {
+      transform: translateY(2px);
+    }
+
+    .secondary-btn {
+      font-family: var(--font-display);
+      font-size: 16px;
+      padding: 10px 20px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border-warm);
+      background: rgba(255, 244, 224, 0.1);
+      color: var(--text-cream);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 0 0 16px;
+    }
+
+    .end-stat {
+      background: rgba(255, 244, 224, 0.06);
+      border: 1px solid rgba(240, 212, 174, 0.18);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .end-stat .k {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .end-stat .v {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--mint);
+    }
+
+    /* Compact responsive adjustments for editor pane (~820px) and landscape phones (844x390) */
+    @media (max-width: 900px) {
+      #caste-grid {
+        grid-template-columns: repeat(4, minmax(84px, 1fr));
+      }
+      .caste-tag {
+        display: none;
+      }
+      .tool-btn {
+        min-width: 64px;
+        padding: 6px 7px;
+      }
+      .stat-pill {
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      #top-bar {
+        padding-left: 44px; /* clear host menu on phones */
+      }
+      .dock-panel {
+        padding: 5px 7px;
+      }
+      .dock-heading {
+        display: none;
+      }
+      .caste-card {
+        padding: 4px 5px;
+      }
+      .caste-name {
+        font-size: 12px;
+      }
+      .step-btn {
+        width: 32px;
+        height: 32px;
+      }
+      .modal-card {
+        padding: 14px 18px;
+      }
+      .legend-grid {
+        margin-bottom: 10px;
+      }
+      #toast-area {
+        top: 50px;
+        left: 36%;
+        max-width: 310px;
+      }
+      .toast-pill {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      #inspector-card {
+        top: 52px;
+        width: 196px;
+        padding: 7px 9px;
+      }
+      .insp-title {
+        font-size: 14px;
+      }
+      .insp-row {
+        font-size: 11px;
+        margin: 2px 0 1px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .step-btn {
+        min-width: 36px;
+        min-height: 36px;
+      }
+      .tool-btn {
+        min-height: 44px;
+      }
+      .icon-btn {
+        min-height: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top Telemetry -->
+    <div id="top-bar" class="hidden">
+      <div class="stat-group">
+        <div class="stat-pill" title="Colony Population (Goal: 50)">
+          <span class="dot ants"></span>
+          <span class="stat-label">Ants</span>
+          <span class="stat-value" id="hud-ants">14 / 50</span>
+        </div>
+        <div class="stat-pill" title="Thriving Fungus Gardens (Goal: 3 at 65%+)">
+          <span class="dot gardens"></span>
+          <span class="stat-label">Gardens</span>
+          <span class="stat-value mint" id="hud-gardens">0 / 3</span>
+        </div>
+        <div class="stat-pill" title="Fungal Biomass (Used for hatching &amp; digging)">
+          <span class="dot biomass"></span>
+          <span class="stat-label">Biomass</span>
+          <span class="stat-value sage" id="hud-biomass">32</span>
+        </div>
+        <div class="stat-pill" title="Average Nest CO2 (Keep below 55% with Air Shafts)">
+          <span class="dot co2"></span>
+          <span class="stat-label">CO2</span>
+          <span class="stat-value ochre" id="hud-co2">26%</span>
+        </div>
+        <div class="stat-pill" title="Escovopsis Mold Threat">
+          <span class="dot mold"></span>
+          <span class="stat-label">Mold</span>
+          <span class="stat-value mold" id="hud-mold">0%</span>
+        </div>
+      </div>
+
+      <div class="stat-group">
+        <button class="icon-btn" id="btn-speed" title="Toggle simulation speed">1x</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle audio">Sound On</button>
+      </div>
+    </div>
+
+    <!-- Floating Toast Area -->
+    <div id="toast-area"></div>
+
+    <!-- Chamber Inspector -->
+    <div id="inspector-card" class="hidden">
+      <div class="insp-header">
+        <h3 class="insp-title" id="insp-name">Fungus Garden</h3>
+        <button class="insp-close" id="insp-close" aria-label="Close">×</button>
+      </div>
+      <div id="insp-body"></div>
+      <button class="insp-action hidden" id="insp-dig-shaft">Dig Air Shaft (12 Bio)</button>
+    </div>
+
+    <!-- Bottom Controls Dock -->
+    <div id="bottom-dock" class="hidden">
+      <div class="dock-panel">
+        <div class="dock-heading">
+          <span>Worker Castes</span>
+          <span id="caste-hint" style="font-family: var(--font-body); font-size: 11px; text-transform: none;">Shift roles with + / -</span>
+        </div>
+        <div id="caste-grid">
+          <div class="caste-card">
+            <div class="caste-top"><span class="caste-name" style="color:#9ee09a">Cutters</span></div>
+            <div class="caste-tag">Harvest leaves</div>
+            <div class="caste-controls">
+              <button class="step-btn" data-caste="cutters" data-delta="-1">−</button>
+              <span class="caste-count" id="cnt-cutters">4</span>
+              <button class="step-btn" data-caste="cutters" data-delta="1">+</button>
+            </div>
+          </div>
+          <div class="caste-card">
+            <div class="caste-top"><span class="caste-name" style="color:#f5c56b">Guards</span></div>
+            <div class="caste-tag">Fend off flies</div>
+            <div class="caste-controls">
+              <button class="step-btn" data-caste="guards" data-delta="-1">−</button>
+              <span class="caste-count" id="cnt-guards">2</span>
+              <button class="step-btn" data-caste="guards" data-delta="1">+</button>
+            </div>
+          </div>
+          <div class="caste-card">
+            <div class="caste-top"><span class="caste-name" style="color:#6ef3d6">Gardeners</span></div>
+            <div class="caste-tag">Tend &amp; antibiotics</div>
+            <div class="caste-controls">
+              <button class="step-btn" data-caste="gardeners" data-delta="-1">−</button>
+              <span class="caste-count" id="cnt-gardeners">5</span>
+              <button class="step-btn" data-caste="gardeners" data-delta="1">+</button>
+            </div>
+          </div>
+          <div class="caste-card">
+            <div class="caste-top"><span class="caste-name" style="color:#e69b7b">Trash Crew</span></div>
+            <div class="caste-tag">Haul waste &amp; mold</div>
+            <div class="caste-controls">
+              <button class="step-btn" data-caste="trash" data-delta="-1">−</button>
+              <span class="caste-count" id="cnt-trash">3</span>
+              <button class="step-btn" data-caste="trash" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock-panel">
+        <div class="dock-heading">
+          <span>Excavate</span>
+          <span id="tool-hint" style="font-family: var(--font-body); font-size: 11px; text-transform: none;">Tap soil or chamber</span>
+        </div>
+        <div id="tool-grid">
+          <button class="tool-btn active" data-tool="inspect">
+            <span class="tool-label">Inspect</span>
+            <span class="tool-cost">Pan / View</span>
+          </button>
+          <button class="tool-btn" data-tool="shaft">
+            <span class="tool-label">Air Shaft</span>
+            <span class="tool-cost">12 Bio</span>
+          </button>
+          <button class="tool-btn" data-tool="garden">
+            <span class="tool-label">Garden</span>
+            <span class="tool-cost">28 Bio</span>
+          </button>
+          <button class="tool-btn" data-tool="waste">
+            <span class="tool-label">Vault</span>
+            <span class="tool-cost">20 Bio</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Modal -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker">50-Million-Year-Old Agriculture</div>
+      <h1 class="modal-title">Fungal Nest Architects</h1>
+      <p class="modal-subtitle">
+        Lead a subterranean leafcutter ant colony. Harvest leaves, cultivate glowing fungus gardens, carve convection air shafts to vent CO2, and suppress invasive <em>Escovopsis</em> mold.
+      </p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <strong>4 Worker Castes</strong>
+          <span>Balance Cutters, Guards, Antibiotic Gardeners, and Trash Crew.</span>
+        </div>
+        <div class="legend-item">
+          <strong>Convection Shafts</strong>
+          <span>Dig chimneys to vent CO2 before high gas slows your crop.</span>
+        </div>
+        <div class="legend-item">
+          <strong>Colony Goal</strong>
+          <span>Reach 50 Ants &amp; 3 Thriving Gardens before mold takes over.</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-start" class="primary-btn">Start Colony</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
+  <div id="end-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-kicker" id="end-kicker">Colony Milestone</div>
+      <h2 class="modal-title" id="end-title">Thriving Supercolony!</h2>
+      <p class="modal-subtitle" id="end-subtitle"></p>
+      <div class="end-stats">
+        <div class="end-stat"><div class="k">Colony Ants</div><div class="v" id="end-ants">50</div></div>
+        <div class="end-stat"><div class="k">Thriving Gardens</div><div class="v" id="end-gardens">3</div></div>
+        <div class="end-stat"><div class="k">Air Shafts Dug</div><div class="v" id="end-shafts">0</div></div>
+        <div class="end-stat"><div class="k">Score</div><div class="v" id="end-score">0</div></div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-continue" class="secondary-btn hidden">Keep Building</button>
+        <button id="btn-retry" class="primary-btn">New Colony</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

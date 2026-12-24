@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Superorganism Swarm</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b1f18;
+      --panel-bg: rgba(11, 29, 23, 0.88);
+      --panel-border: rgba(46, 242, 160, 0.28);
+      --emerald: #2ef2a0;
+      --emerald-dim: #178a5d;
+      --amber: #ffb830;
+      --amber-hot: #ff7b29;
+      --danger: #ff4b5c;
+      --text-main: #eefbf4;
+      --text-muted: #9ac4b2;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'VarelaRound', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    #hud-root.hidden {
+      display: none;
+    }
+
+    /* Top Telemetry Bar */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 7px 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .stat-label {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-val {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .stat-val.emerald { color: var(--emerald); }
+    .stat-val.amber { color: var(--amber); }
+    .stat-val.danger { color: var(--danger); }
+
+    .dominance-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 148px;
+      padding: 2px 6px;
+    }
+
+    .dominance-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--emerald), var(--amber));
+      transition: width 0.2s ease-out;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      height: 44px;
+      padding: 0 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn:hover { border-color: var(--emerald); }
+
+    /* Ant Mill Warning Banner */
+    #antmill-banner {
+      align-self: center;
+      background: rgba(58, 12, 20, 0.92);
+      border: 2px solid var(--danger);
+      border-radius: 14px;
+      padding: 8px 18px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 0 24px rgba(255, 75, 92, 0.45);
+      pointer-events: auto;
+      animation: pulseWarn 1s infinite alternate;
+    }
+
+    #antmill-banner.active {
+      display: flex;
+    }
+
+    @keyframes pulseWarn {
+      from { transform: scale(1); box-shadow: 0 0 16px rgba(255, 75, 92, 0.35); }
+      to { transform: scale(1.025); box-shadow: 0 0 28px rgba(255, 75, 92, 0.7); }
+    }
+
+    .warn-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 15px;
+      color: #ff808c;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .warn-hint {
+      font-size: 13px;
+      color: #ffdce0;
+    }
+
+    /* Bottom Dock */
+    .bottom-dock {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.52);
+      pointer-events: auto;
+    }
+
+    .panel-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Swarm Tuning Sliders */
+    .tuning-panel {
+      width: 280px;
+      max-width: 44vw;
+    }
+
+    .slider-row {
+      margin-bottom: 8px;
+    }
+    .slider-row:last-child { margin-bottom: 0; }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 3px;
+    }
+
+    .slider-name {
+      color: var(--text-main);
+      font-weight: 400;
+    }
+
+    .slider-val {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      color: var(--amber);
+    }
+
+    input[type="range"].swarm-slider {
+      width: 100%;
+      height: 22px;
+      margin: 0;
+      accent-color: var(--emerald);
+      cursor: pointer;
+    }
+
+    input[type="range"].swarm-slider.amber-accent {
+      accent-color: var(--amber);
+    }
+
+    /* Right Evolution & Ability Panel */
+    .right-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .ability-row {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .sphere-btn {
+      min-height: 46px;
+      padding: 8px 16px;
+      border-radius: 14px;
+      border: 2px solid var(--amber);
+      background: linear-gradient(135deg, rgba(255, 184, 48, 0.22), rgba(255, 123, 41, 0.28));
+      color: #fff6e0;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 18px rgba(255, 184, 48, 0.28);
+      transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .sphere-btn:hover:not(:disabled) {
+      box-shadow: 0 0 22px rgba(255, 184, 48, 0.55);
+    }
+
+    .sphere-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .sphere-btn.active {
+      background: linear-gradient(135deg, #ffb830, #ff7b29);
+      color: #1c1006;
+      box-shadow: 0 0 26px rgba(255, 184, 48, 0.8);
+    }
+
+    .sphere-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      border-color: rgba(255, 184, 48, 0.35);
+    }
+
+    .evolution-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 432px;
+      max-width: 54vw;
+    }
+
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .upg-btn {
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(46, 242, 160, 0.32);
+      background: rgba(16, 46, 36, 0.9);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 1px;
+      text-align: left;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .upg-btn:hover:not(:disabled) {
+      border-color: var(--emerald);
+      background: rgba(24, 68, 52, 0.96);
+    }
+
+    .upg-btn:active:not(:disabled) { transform: scale(0.96); }
+
+    .upg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .upg-btn.owned {
+      border-color: var(--emerald);
+      background: rgba(46, 242, 160, 0.18);
+      opacity: 0.9;
+    }
+
+    .upg-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      line-height: 1.15;
+    }
+
+    .upg-cost {
+      font-size: 11px;
+      color: var(--amber);
+      line-height: 1.1;
+    }
+
+    .upg-btn.owned .upg-cost {
+      color: var(--emerald);
+    }
+
+    /* Modals: Title, Victory, Game Over */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(11, 31, 24, 0.42) 0%, rgba(6, 17, 13, 0.84) 100%);
+      pointer-events: auto;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      background: rgba(10, 28, 22, 0.92);
+      border: 2px solid var(--emerald);
+      border-radius: 24px;
+      padding: 28px 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(46, 242, 160, 0.18);
+    }
+
+    .modal-card.amber-border {
+      border-color: var(--amber);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(255, 184, 48, 0.22);
+    }
+
+    .modal-card.danger-border {
+      border-color: var(--danger);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(255, 75, 92, 0.22);
+    }
+
+    .eyebrow {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      margin: 0 0 12px;
+      background: linear-gradient(90deg, #2ef2a0, #eafff5 52%, #ffb830);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 4px 20px rgba(46, 242, 160, 0.15);
+    }
+
+    .modal-desc {
+      font-size: 15px;
+      line-height: 1.48;
+      color: #cfe8dc;
+      margin: 0 0 18px;
+    }
+
+    .feature-chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .chip {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(46, 242, 160, 0.12);
+      border: 1px solid rgba(46, 242, 160, 0.3);
+      color: var(--emerald);
+    }
+
+    .chip.amber {
+      background: rgba(255, 184, 48, 0.12);
+      border-color: rgba(255, 184, 48, 0.35);
+      color: var(--amber);
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #2ef2a0, #16b978);
+      color: #062117;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(46, 242, 160, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-btn:hover { box-shadow: 0 0 28px rgba(46, 242, 160, 0.6); }
+    .primary-btn:active { transform: scale(0.96); }
+
+    .secondary-btn {
+      min-height: 50px;
+      padding: 12px 22px;
+      border-radius: 14px;
+      border: 2px solid var(--amber);
+      background: rgba(255, 184, 48, 0.14);
+      color: var(--amber);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .control-hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Compact Toast Notification */
+    #toast-msg {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 20;
+      background: rgba(11, 31, 24, 0.94);
+      border: 1.5px solid var(--amber);
+      color: #fff3d4;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 14px;
+      padding: 7px 16px;
+      border-radius: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #toast-msg.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive tweaks for phone landscape (844x390) & narrow editor pane (~820px) */
+    @media (max-width: 900px) {
+      #hud-root {
+        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      .stat-cluster {
+        padding: 5px 8px;
+        gap: 5px;
+      }
+      .stat-val { font-size: 14px; }
+      .stat-label { font-size: 10px; }
+      .dominance-box { min-width: 112px; }
+      .tuning-panel { width: 224px; padding: 8px 10px; }
+      .slider-head { font-size: 12px; }
+      .upg-btn { padding: 4px 8px; min-height: 40px; }
+      .upg-name { font-size: 11px; }
+      .sphere-btn { padding: 6px 12px; font-size: 12px; min-height: 42px; }
+    }
+
+    @media (max-height: 460px) {
+      .panel-title { margin-bottom: 4px; font-size: 11px; }
+      .slider-row { margin-bottom: 4px; }
+      input[type="range"].swarm-slider { height: 18px; }
+      .modal-card { padding: 12px 18px; border-radius: 18px; }
+      .eyebrow { font-size: 10px; margin-bottom: 2px; }
+      .game-title { font-size: 26px; margin-bottom: 6px; }
+      .modal-desc { font-size: 12px; line-height: 1.35; margin-bottom: 8px; }
+      .feature-chips { gap: 5px; margin-bottom: 10px; }
+      .chip { font-size: 11px; padding: 3px 8px; }
+      .primary-btn { min-height: 42px; padding: 8px 22px; font-size: 15px; }
+      .control-hint { margin-top: 8px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Telemetry & Swarm Controls HUD -->
+  <div id="hud-root" class="hidden">
+    <div class="top-bar">
+      <div class="stat-cluster">
+        <div class="stat-pill">
+          <span class="stat-label">Swarm</span>
+          <span class="stat-val emerald" id="stat-pop">120 / 180</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Biomass</span>
+          <span class="stat-val amber" id="stat-biomass">25</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Nest</span>
+          <span class="stat-val" id="stat-nest">LV 1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Mill Risk</span>
+          <span class="stat-val emerald" id="stat-mill">LOW</span>
+        </div>
+        <div class="dominance-box">
+          <div class="dominance-head">
+            <span class="stat-label">Dominance</span>
+            <span class="stat-val amber" id="stat-dom-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="dom-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn" id="btn-recenter" title="Recenter Camera on Nest">NEST</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+
+    <div id="antmill-banner">
+      <span class="warn-title">ANT MILL VORTEX</span>
+      <span class="warn-hint">Raise Evaporation or Branching — or tap the spiral to disrupt!</span>
+    </div>
+
+    <div class="bottom-dock">
+      <!-- Decentralized Swarm Tuning -->
+      <div class="panel tuning-panel">
+        <div class="panel-title">
+          <span>Swarm Tuning</span>
+          <span id="stat-bridges" style="color: var(--amber);">0 Bridges</span>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">Pheromone Evaporation</span>
+            <span class="slider-val" id="val-evap">42%</span>
+          </div>
+          <input type="range" id="slider-evap" class="swarm-slider" min="5" max="100" value="42">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">Trail Branching</span>
+            <span class="slider-val" id="val-branch">38%</span>
+          </div>
+          <input type="range" id="slider-branch" class="swarm-slider" min="5" max="100" value="38">
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">Living-Bridge Ratio</span>
+            <span class="slider-val" id="val-bridge">18%</span>
+          </div>
+          <input type="range" id="slider-bridge" class="swarm-slider amber-accent" min="0" max="45" value="18">
+        </div>
+      </div>
+
+      <!-- Armor Sphere & Colony Evolution -->
+      <div class="right-dock">
+        <div class="ability-row">
+          <button class="sphere-btn" id="btn-sphere">ARMOR SPHERE [SPACE]</button>
+        </div>
+        <div class="panel evolution-panel">
+          <div class="panel-title">
+            <span>Bivouac Evolution &amp; Castes</span>
+            <span id="stat-castes" style="color: var(--text-muted);">0 Maj · 0 Spit</span>
+          </div>
+          <div class="upgrade-grid">
+            <button class="upg-btn" id="upg-nest">
+              <span class="upg-name">Grow Nest (Lv 2)</span>
+              <span class="upg-cost">45 Biomass</span>
+            </button>
+            <button class="upg-btn" id="upg-speed">
+              <span class="upg-name">Hyper-Gait Formula</span>
+              <span class="upg-cost">40 Biomass</span>
+            </button>
+            <button class="upg-btn" id="upg-scent">
+              <span class="upg-name">Long-Wave Scent</span>
+              <span class="upg-cost">50 Biomass</span>
+            </button>
+            <button class="upg-btn" id="upg-gyro">
+              <span class="upg-name">Gyro-Compass Enzyme</span>
+              <span class="upg-cost">55 Biomass</span>
+            </button>
+            <button class="upg-btn" id="upg-major">
+              <span class="upg-name">Spawn Heavy Major</span>
+              <span class="upg-cost">20 Biomass</span>
+            </button>
+            <button class="upg-btn" id="upg-spitter">
+              <span class="upg-name">Spawn Acid Spitter</span>
+              <span class="upg-cost">25 Biomass</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-msg"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-screen" class="overlay-screen">
+    <div class="modal-card">
+      <div class="eyebrow">Decentralized Ecology Simulation</div>
+      <h1 class="game-title">SUPERORGANISM SWARM</h1>
+      <p class="modal-desc">
+        Guide a blind Army Ant superorganism with zero direct unit control. Tune emerald &amp; amber pheromone chemistry, weave living bridges across rainforest streams, shield columns in Armor Spheres, and overwhelm apex jungle prey—without spiraling into a deadly Ant Mill.
+      </p>
+      <div class="feature-chips">
+        <span class="chip">Emerald Explore Trails</span>
+        <span class="chip amber">Amber Prey Highways</span>
+        <span class="chip">Living Bridges</span>
+        <span class="chip amber">Armor Spheres</span>
+      </div>
+      <div class="cta-row">
+        <button class="primary-btn" id="btn-start">START SWARM</button>
+      </div>
+      <div class="control-hint" id="title-controls-hint">
+        Click/Tap floor to pulse pheromone · Drag or WASD to pan · Scroll to zoom · Space for Armor Sphere
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-screen" class="overlay-screen hidden">
+    <div class="modal-card amber-border">
+      <div class="eyebrow">Rainforest Sector Conquered</div>
+      <h1 class="game-title">APEX SUPERORGANISM</h1>
+      <p class="modal-desc" id="victory-summary">
+        Your decentralized legion overwhelmed the Apex Emperor Scorpion and claimed total ecosystem dominance!
+      </p>
+      <div class="cta-row">
+        <button class="primary-btn" id="btn-endless">CONTINUE ENDLESS</button>
+        <button class="secondary-btn" id="btn-victory-restart">NEW COLONY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-screen" class="overlay-screen hidden">
+    <div class="modal-card danger-border">
+      <div class="eyebrow">Colony Collapse</div>
+      <h1 class="game-title">SWARM EXTINGUISHED</h1>
+      <p class="modal-desc" id="gameover-summary">
+        The Bivouac Nest fell silent. Balance pheromone evaporation and branching to avoid lethal Ant Mills and shield columns from apex strikes.
+      </p>
+      <div class="cta-row">
+        <button class="primary-btn" id="btn-gameover-restart">REBUILD COLONY</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
