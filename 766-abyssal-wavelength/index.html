@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Abyssal Wavelength</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-abyss: #040715;
+      --panel-bg: rgba(7, 13, 34, 0.82);
+      --panel-border: rgba(56, 212, 255, 0.34);
+      --cyan: #38e8ff;
+      --electric-blue: #3b82ff;
+      --magenta: #ff3cc7;
+      --deep-red: #ff3855;
+      --eco-teal: #2ee6a6;
+      --text-main: #e8f6ff;
+      --text-muted: #8cb2d8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-abyss);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* HUD Top Row */
+    #hud-top {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+    #hud-top.visible {
+      display: flex;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(56, 232, 255, 0.08);
+    }
+
+    #depth-panel {
+      min-width: 175px;
+      max-width: 240px;
+    }
+
+    .depth-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #depth-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+      text-shadow: 0 0 10px rgba(56, 232, 255, 0.55);
+      line-height: 1.1;
+    }
+
+    #zone-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 232, 255, 0.16);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+      color: #b7f5ff;
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    #depth-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38e8ff, #3b82ff, #ff3cc7);
+      border-radius: 99px;
+      transition: width 0.12s linear;
+    }
+
+    .sub-stat-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Center Alert Banner */
+    #alert-banner {
+      align-self: flex-start;
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(14, 18, 48, 0.88);
+      border: 1px solid rgba(255, 60, 199, 0.6);
+      color: #ffd7f6;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-align: center;
+      text-shadow: 0 0 10px rgba(255, 60, 199, 0.65);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      max-width: 340px;
+    }
+    #alert-banner.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #alert-banner.cyan {
+      border-color: rgba(56, 232, 255, 0.7);
+      color: #d3fbff;
+      text-shadow: 0 0 10px rgba(56, 232, 255, 0.7);
+    }
+    #alert-banner.danger {
+      border-color: rgba(255, 56, 85, 0.85);
+      color: #ffd0d7;
+      background: rgba(45, 8, 24, 0.9);
+    }
+
+    /* Right Vitals Panel */
+    #vitals-wrap {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    #vitals-panel {
+      min-width: 190px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meter-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .meter-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .meter-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.08s linear;
+    }
+
+    #lipid-fill {
+      background: linear-gradient(90deg, #ff3cc7, #ff66d9);
+      box-shadow: 0 0 8px rgba(255, 60, 199, 0.65);
+    }
+
+    #energy-fill {
+      background: linear-gradient(90deg, #2ee6a6, #38e8ff);
+      box-shadow: 0 0 8px rgba(56, 232, 255, 0.65);
+    }
+
+    .hud-icon-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover {
+      background: rgba(22, 42, 86, 0.9);
+      border-color: var(--cyan);
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Bottom Oscilloscope Dock */
+    #hud-bottom {
+      display: none;
+      justify-content: center;
+      align-items: flex-end;
+      width: 100%;
+      pointer-events: none;
+    }
+    #hud-bottom.visible {
+      display: flex;
+    }
+
+    #osc-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(6, 11, 29, 0.88);
+      border: 1px solid rgba(56, 232, 255, 0.42);
+      border-radius: 14px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(56, 232, 255, 0.08);
+      max-width: 100%;
+    }
+
+    #osc-screen-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #osc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    #osc-nm-readout {
+      color: var(--cyan);
+    }
+
+    #osc-mode-tag {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      background: rgba(56, 232, 255, 0.18);
+      color: #dffbff;
+    }
+
+    #osc-canvas {
+      width: 210px;
+      height: 50px;
+      border-radius: 7px;
+      background: rgba(2, 5, 16, 0.95);
+      border: 1px solid rgba(56, 232, 255, 0.25);
+      display: block;
+    }
+
+    #osc-slider {
+      width: 210px;
+      height: 16px;
+      margin: 0;
+      accent-color: #38e8ff;
+      cursor: pointer;
+    }
+
+    #osc-modes {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .mode-row {
+      display: flex;
+      gap: 5px;
+    }
+
+    .mode-btn {
+      min-height: 32px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(140, 178, 216, 0.35);
+      background: rgba(12, 20, 46, 0.85);
+      color: #b5d2ef;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: all 0.12s;
+      white-space: nowrap;
+    }
+    .mode-btn.active-blue {
+      background: rgba(34, 110, 255, 0.36);
+      border-color: #4aa8ff;
+      color: #e4f3ff;
+      box-shadow: 0 0 12px rgba(59, 130, 255, 0.55);
+    }
+    .mode-btn.active-drift {
+      background: rgba(36, 214, 155, 0.28);
+      border-color: #2ee6a6;
+      color: #dcfff2;
+      box-shadow: 0 0 12px rgba(46, 230, 166, 0.45);
+    }
+    .mode-btn.active-red {
+      background: rgba(255, 48, 82, 0.35);
+      border-color: #ff4766;
+      color: #ffe2e7;
+      box-shadow: 0 0 12px rgba(255, 56, 85, 0.55);
+    }
+
+    .osc-hint {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-align: center;
+      letter-spacing: 0.03em;
+    }
+
+    #flash-btn {
+      position: relative;
+      min-width: 82px;
+      height: 62px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 60, 199, 0.68);
+      background: linear-gradient(160deg, rgba(255, 60, 199, 0.28), rgba(56, 232, 255, 0.22));
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      overflow: hidden;
+      box-shadow: 0 0 14px rgba(255, 60, 199, 0.32);
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    #flash-btn:active {
+      transform: scale(0.95);
+    }
+    #flash-btn.cooling {
+      opacity: 0.55;
+      border-color: rgba(140, 178, 216, 0.35);
+      box-shadow: none;
+    }
+    #flash-cd-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 4px;
+      width: 100%;
+      background: linear-gradient(90deg, #38e8ff, #ff3cc7);
+    }
+    .flash-sub {
+      font-size: 9px;
+      color: #d6c5ff;
+      letter-spacing: 0.04em;
+    }
+
+    /* Fullscreen Modals (Title / Pause / Game Over / Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 16, 44, 0.55), rgba(3, 6, 18, 0.84));
+      pointer-events: auto;
+    }
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(560px, 100%);
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      background: rgba(6, 12, 32, 0.88);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 14px 48px rgba(0, 0, 0, 0.75), 0 0 36px rgba(56, 232, 255, 0.14);
+      text-align: center;
+      backdrop-filter: blur(10px);
+    }
+
+    .title-eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      color: var(--magenta);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      background: linear-gradient(95deg, #d6fcff 0%, #38e8ff 45%, #ff54d4 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 28px rgba(56, 232, 255, 0.28);
+    }
+
+    .game-subtitle {
+      margin: 8px 0 16px;
+      font-size: 14px;
+      color: #b4d4f0;
+      line-height: 1.4;
+    }
+
+    .optics-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(11, 20, 48, 0.82);
+      border: 1px solid rgba(140, 178, 216, 0.25);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .legend-item.blue { border-color: rgba(59, 130, 255, 0.5); }
+    .legend-item.drift { border-color: rgba(46, 230, 166, 0.45); }
+    .legend-item.red { border-color: rgba(255, 56, 85, 0.5); }
+
+    .legend-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 3px;
+      letter-spacing: 0.04em;
+    }
+    .legend-item.blue .legend-title { color: #68b4ff; }
+    .legend-item.drift .legend-title { color: #4ff0b7; }
+    .legend-item.red .legend-title { color: #ff6b84; }
+
+    .legend-desc {
+      font-size: 12px;
+      color: #b7d0e8;
+      line-height: 1.3;
+    }
+
+    .controls-strip {
+      font-size: 12px;
+      color: #9dc2e6;
+      background: rgba(56, 232, 255, 0.08);
+      border: 1px solid rgba(56, 232, 255, 0.22);
+      border-radius: 8px;
+      padding: 7px 12px;
+      margin-bottom: 18px;
+    }
+
+    .primary-btn {
+      min-width: 176px;
+      min-height: 46px;
+      padding: 11px 28px;
+      border-radius: 10px;
+      border: 1px solid rgba(122, 245, 255, 0.85);
+      background: linear-gradient(135deg, #1b7dff, #17c8e6 60%, #e037b8);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 232, 255, 0.42);
+      transition: transform 0.12s, box-shadow 0.15s, opacity 0.15s;
+    }
+    .primary-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(56, 232, 255, 0.65);
+    }
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .primary-btn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      padding: 9px 20px;
+      border-radius: 10px;
+      border: 1px solid rgba(140, 178, 216, 0.45);
+      background: rgba(12, 22, 50, 0.85);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .best-record {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .summary-cell {
+      background: rgba(11, 20, 48, 0.82);
+      border: 1px solid rgba(56, 232, 255, 0.25);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+    .summary-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .summary-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-top: 3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact / Mobile Landscape responsiveness */
+    @media (max-width: 900px), (max-height: 460px) {
+      #ui-layer {
+        padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      #depth-panel {
+        min-width: 148px;
+        padding: 6px 9px;
+      }
+      #depth-value { font-size: 18px; }
+      #vitals-panel {
+        min-width: 174px;
+        padding: 6px 10px;
+        gap: 4px;
+      }
+      .meter-label {
+        gap: 8px;
+      }
+      #osc-dock {
+        padding: 5px 9px;
+        gap: 7px;
+      }
+      #osc-canvas {
+        width: 150px;
+        height: 36px;
+      }
+      #osc-slider { width: 150px; }
+      .mode-btn {
+        min-height: 36px;
+        padding: 4px 8px;
+        font-size: 11px;
+      }
+      #flash-btn {
+        min-width: 72px;
+        height: 52px;
+        font-size: 11px;
+      }
+      .osc-hint { display: none; }
+      .modal-card {
+        padding: 16px 18px;
+      }
+      .game-subtitle { margin: 5px 0 10px; font-size: 13px; }
+      .optics-legend { gap: 6px; margin-bottom: 10px; }
+      .legend-item { padding: 6px 8px; }
+      .legend-desc { font-size: 11px; }
+      .controls-strip { margin-bottom: 12px; padding: 5px 8px; }
+    }
+
+    @media (pointer: coarse) {
+      .icon-btn { width: 44px; height: 44px; }
+      .mode-btn { min-height: 44px; font-size: 13px; padding: 6px 10px; }
+      #flash-btn { min-width: 82px; height: 56px; font-size: 13px; }
+      #depth-panel { margin-left: 44px; } /* Clear top-left host Play menu on phones */
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top">
+      <div id="depth-panel" class="hud-card">
+        <div class="depth-row">
+          <span id="depth-value">0 m</span>
+          <span id="zone-badge">EPIPELAGIC</span>
+        </div>
+        <div class="progress-track">
+          <div id="depth-progress-fill"></div>
+        </div>
+        <div class="sub-stat-row">
+          <span id="pressure-readout">1.0 ATM</span>
+          <span id="score-readout">DATA 0</span>
+        </div>
+      </div>
+
+      <div id="alert-banner">CURRENT SURGE INCOMING</div>
+
+      <div id="vitals-wrap">
+        <div id="vitals-panel" class="hud-card">
+          <div class="meter-block">
+            <div class="meter-label">
+              <span>LIPID MEMBRANE</span>
+              <span id="lipid-pct">100%</span>
+            </div>
+            <div class="meter-bar">
+              <div id="lipid-fill" class="meter-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="meter-block">
+            <div class="meter-label">
+              <span>METABOLISM</span>
+              <span id="energy-pct">100%</span>
+            </div>
+            <div class="meter-bar">
+              <div id="energy-fill" class="meter-fill" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-icon-btns">
+          <button id="btn-pause" class="icon-btn" title="Pause (Esc)" aria-label="Pause">II</button>
+          <button id="btn-mute" class="icon-btn" title="Mute Audio (M)" aria-label="Mute Audio">SFX</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Optics Wave Oscilloscope -->
+    <div id="hud-bottom">
+      <div id="osc-dock">
+        <div id="osc-screen-wrap">
+          <div id="osc-header">
+            <span id="osc-nm-readout">470 nm</span>
+            <span id="osc-mode-tag">BLUE CAMO</span>
+          </div>
+          <canvas id="osc-canvas" width="210" height="50"></canvas>
+          <input id="osc-slider" type="range" min="450" max="700" value="470" step="5" aria-label="Tune wavelength nanometers">
+        </div>
+
+        <div id="osc-modes">
+          <div class="mode-row">
+            <button id="btn-mode-blue" class="mode-btn active-blue" data-nm="470">BLUE 470</button>
+            <button id="btn-mode-drift" class="mode-btn" data-nm="550">DRIFT 550</button>
+            <button id="btn-mode-red" class="mode-btn" data-nm="675">RED 675</button>
+          </div>
+          <div id="osc-hint-text" class="osc-hint">Q / E or Scroll to Tune • Slow down in Drift to recharge</div>
+        </div>
+
+        <button id="flash-btn" type="button" title="Burglar-Alarm Flash (Space)">
+          <span>FLASH</span>
+          <span id="flash-sub" class="flash-sub">READY</span>
+          <div id="flash-cd-bar"></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Modal -->
+  <div id="title-modal" class="modal-backdrop visible">
+    <div class="modal-card">
+      <div class="title-eyebrow">Bioluminescent Deep-Sea Survival</div>
+      <h1 class="game-title">ABYSSAL WAVELENGTH</h1>
+      <p class="game-subtitle">
+        Below 200 meters, sunlight vanishes. Tune your chemical light spectrum, protect your lipid membranes, and descend 11,000 meters to the Mariana Trench.
+      </p>
+
+      <div class="optics-legend">
+        <div class="legend-item blue">
+          <div class="legend-title">BLUE 470nm</div>
+          <div class="legend-desc">Counter-illumination hides you from predators looking upward.</div>
+        </div>
+        <div class="legend-item drift">
+          <div class="legend-title">DRIFT 550nm</div>
+          <div class="legend-desc">Slow-metabolism standby conserves &amp; trickles bio-energy.</div>
+        </div>
+        <div class="legend-item red">
+          <div class="legend-title">RED 675nm</div>
+          <div class="legend-desc">Stealth headlight invisible to prey; reveals &amp; scans specimens.</div>
+        </div>
+      </div>
+
+      <div id="title-controls-copy" class="controls-strip">
+        <strong>WASD / Arrows</strong> Steer &nbsp;•&nbsp; <strong>Q / E / Scroll</strong> Tune Optics &nbsp;•&nbsp; <strong>SPACE</strong> Burglar-Alarm Flash
+      </div>
+
+      <button id="btn-start" class="primary-btn" disabled>LOADING...</button>
+      <div id="title-best" class="best-record">DEEPEST DIVE: 0 m &nbsp;•&nbsp; BEST DATA: 0</div>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pause-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="title-eyebrow">Expedition Suspended</div>
+      <h2 class="game-title" style="font-size: 32px;">PAUSED</h2>
+      <p class="game-subtitle">Stabilizing submersible thrusters and photophore arrays.</p>
+      <div class="modal-actions">
+        <button id="btn-resume" class="primary-btn">RESUME</button>
+        <button id="btn-pause-restart" class="secondary-btn">RESTART DIVE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Modal (Game Over / Mariana Victory) -->
+  <div id="end-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div id="end-eyebrow" class="title-eyebrow">Lipid Membrane Failure</div>
+      <h2 id="end-title" class="game-title" style="font-size: 34px;">CRUSH DEPTH</h2>
+      <p id="end-subtitle" class="game-subtitle">Abyssal pressure overcame your lipid hull.</p>
+
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div class="summary-label">Max Depth</div>
+          <div id="end-depth" class="summary-val">0 m</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label">Bio-Data</div>
+          <div id="end-score" class="summary-val">0</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label">Scanned</div>
+          <div id="end-scans" class="summary-val">0</div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-restart" class="primary-btn">DIVE AGAIN</button>
+      </div>
+      <div id="end-best" class="best-record"></div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

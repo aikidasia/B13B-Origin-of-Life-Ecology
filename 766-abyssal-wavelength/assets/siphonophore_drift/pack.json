@@ -1,0 +1,56 @@
+{
+  "siphonophore_drift": {
+    "files": [
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f000",
+        "url": "assets/siphonophore_drift/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f001",
+        "url": "assets/siphonophore_drift/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f002",
+        "url": "assets/siphonophore_drift/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f003",
+        "url": "assets/siphonophore_drift/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f004",
+        "url": "assets/siphonophore_drift/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f005",
+        "url": "assets/siphonophore_drift/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f006",
+        "url": "assets/siphonophore_drift/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f007",
+        "url": "assets/siphonophore_drift/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "siphonophore_drift__f008",
+        "url": "assets/siphonophore_drift/frame_008.png"
+      },
+      {
+        "type": "animation",
+        "key": "siphonophore_drift__anims",
+        "url": "assets/siphonophore_drift/animation.json"
+      }
+    ]
+  }
+}

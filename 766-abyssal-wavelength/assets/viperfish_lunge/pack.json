@@ -1,0 +1,76 @@
+{
+  "viperfish_lunge": {
+    "files": [
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f000",
+        "url": "assets/viperfish_lunge/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f001",
+        "url": "assets/viperfish_lunge/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f002",
+        "url": "assets/viperfish_lunge/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f003",
+        "url": "assets/viperfish_lunge/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f004",
+        "url": "assets/viperfish_lunge/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f005",
+        "url": "assets/viperfish_lunge/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f006",
+        "url": "assets/viperfish_lunge/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f007",
+        "url": "assets/viperfish_lunge/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f008",
+        "url": "assets/viperfish_lunge/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f009",
+        "url": "assets/viperfish_lunge/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f010",
+        "url": "assets/viperfish_lunge/frame_010.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f011",
+        "url": "assets/viperfish_lunge/frame_011.png"
+      },
+      {
+        "type": "image",
+        "key": "viperfish_lunge__f012",
+        "url": "assets/viperfish_lunge/frame_012.png"
+      },
+      {
+        "type": "animation",
+        "key": "viperfish_lunge__anims",
+        "url": "assets/viperfish_lunge/animation.json"
+      }
+    ]
+  }
+}

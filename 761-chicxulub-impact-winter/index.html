@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Chicxulub: Impact Winter</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --obsidian-950: #09090b;
+      --obsidian-900: #111115;
+      --obsidian-850: #18181b;
+      --obsidian-800: #27272a;
+      --amber-500: #f59e0b;
+      --amber-400: #fbbf24;
+      --amber-300: #fcd34d;
+      --amber-glow: rgba(245, 158, 11, 0.32);
+      --crimson-500: #ef4444;
+      --emerald-400: #34d399;
+      --cyan-400: #38bdf8;
+      --text-primary: #fafaf9;
+      --text-secondary: #d4d4d8;
+      --text-muted: #a1a1aa;
+      --border-amber: rgba(245, 158, 11, 0.35);
+      --panel-bg: rgba(15, 15, 19, 0.88);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--obsidian-950);
+      color: var(--text-primary);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #globe-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+      z-index: 1;
+    }
+    #globe-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Main HUD overlay container */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top))
+               max(14px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom))
+               max(14px, env(safe-area-inset-left));
+      gap: 10px;
+    }
+
+    #hud-root.hud-hidden {
+      display: none !important;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top telemetry bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-plate {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-amber);
+      border-radius: 6px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--amber-400);
+      box-shadow: 0 0 10px var(--amber-500);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      color: var(--amber-400);
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .metrics-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      padding: 5px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    .metric-cell {
+      display: flex;
+      flex-direction: column;
+      padding: 0 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      min-width: 72px;
+    }
+    .metric-cell:last-child {
+      border-right: none;
+    }
+    .metric-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .metric-val {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+    .metric-val.warn { color: var(--amber-400); }
+    .metric-val.crit { color: var(--crimson-500); }
+    .metric-val.good { color: var(--emerald-400); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .rp-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid var(--amber-500);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--amber-300);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.18);
+    }
+
+    .icon-btn {
+      min-width: 38px;
+      height: 36px;
+      padding: 0 10px;
+      background: var(--panel-bg);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover {
+      border-color: var(--amber-400);
+      background: rgba(245, 158, 11, 0.15);
+    }
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+    .icon-btn.active {
+      border-color: var(--amber-400);
+      background: rgba(245, 158, 11, 0.24);
+      color: var(--amber-300);
+    }
+
+    /* Middle workspace area: left alerts + right science panel */
+    .mid-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: stretch;
+      gap: 12px;
+      position: relative;
+    }
+
+    .left-column {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      max-width: 270px;
+      min-height: 0;
+    }
+
+    .phase-banner {
+      background: var(--panel-bg);
+      border-left: 3px solid var(--amber-500);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 0 6px 6px 0;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+      max-width: 260px;
+    }
+    .phase-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--amber-400);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .phase-name {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+    .phase-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+      margin-top: 3px;
+    }
+
+    .domino-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 265px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .domino-pill {
+      background: rgba(24, 12, 14, 0.88);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      border-left: 3px solid var(--crimson-500);
+      border-radius: 5px;
+      padding: 6px 9px;
+      font-size: 11px;
+      line-height: 1.3;
+      color: #fecaca;
+      backdrop-filter: blur(6px);
+      animation: slideInLeft 0.25s ease-out;
+    }
+    .domino-pill.mitigated {
+      background: rgba(12, 24, 19, 0.88);
+      border-color: rgba(52, 211, 153, 0.45);
+      border-left-color: var(--emerald-400);
+      color: #a7f3d0;
+    }
+    .domino-pill.fracture {
+      background: rgba(14, 21, 32, 0.9);
+      border-color: rgba(56, 189, 248, 0.55);
+      border-left-color: var(--cyan-400);
+      color: #bae6fd;
+    }
+    .domino-pill strong {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      margin-bottom: 1px;
+    }
+
+    @keyframes slideInLeft {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Fossil popup callout */
+    .fossil-callout {
+      background: rgba(15, 15, 20, 0.95);
+      border: 1px solid var(--amber-400);
+      border-radius: 7px;
+      padding: 10px 12px;
+      max-width: 270px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.72), 0 0 18px rgba(245, 158, 11, 0.22);
+      display: none;
+    }
+    .fossil-callout.visible {
+      display: block;
+    }
+    .fossil-callout-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .fossil-callout-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--amber-300);
+    }
+    .fossil-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+    .fossil-close:hover { color: var(--text-primary); }
+    .fossil-callout-body {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.38;
+      margin-bottom: 6px;
+    }
+    .fossil-callout-reward {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--emerald-400);
+      font-weight: 700;
+    }
+
+    /* Right Science Command Panel */
+    .science-panel {
+      width: 320px;
+      max-width: 36vw;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-amber);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .science-panel.collapsed {
+      display: none;
+    }
+
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(9, 9, 11, 0.72);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      padding: 9px 4px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+      text-transform: uppercase;
+    }
+    .tab-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .tab-btn.active {
+      color: var(--amber-400);
+      border-bottom-color: var(--amber-400);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .panel-body::-webkit-scrollbar { width: 5px; }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(245, 158, 11, 0.35);
+      border-radius: 3px;
+    }
+
+    .section-heading {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--amber-400);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 1px;
+    }
+
+    /* Clade rows */
+    .clade-row {
+      background: rgba(24, 24, 27, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 5px;
+      padding: 4px 8px;
+    }
+    .clade-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .clade-pct {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+    }
+    .clade-bar-bg {
+      height: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .clade-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.18s linear;
+    }
+    .clade-meta {
+      display: none;
+    }
+
+    /* Trait toggles */
+    .trait-card {
+      background: rgba(24, 24, 27, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 5px;
+      padding: 5px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font-family: inherit;
+    }
+    .trait-card:hover {
+      border-color: var(--amber-400);
+    }
+    .trait-card.active {
+      border-color: var(--amber-400);
+      background: rgba(245, 158, 11, 0.15);
+    }
+    .trait-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .trait-name {
+      font-weight: 700;
+      font-size: 11.5px;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+    .trait-desc {
+      font-size: 10px;
+      color: var(--text-muted);
+      line-height: 1.2;
+      margin-top: 1px;
+    }
+    .trait-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--amber-300);
+      flex-shrink: 0;
+    }
+    .trait-card.active .trait-pill {
+      background: var(--amber-500);
+      color: var(--obsidian-950);
+    }
+
+    /* Insight Cards */
+    .insight-card {
+      background: linear-gradient(160deg, rgba(30, 26, 18, 0.94), rgba(16, 16, 20, 0.94));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 7px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .insight-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .insight-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--amber-300);
+    }
+    .insight-cost {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber-400);
+      background: rgba(245, 158, 11, 0.15);
+      padding: 2px 6px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+    .insight-desc {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.32;
+    }
+    .insight-effect {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--emerald-400);
+    }
+    .action-btn {
+      margin-top: 4px;
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--amber-500);
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--amber-300);
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .action-btn:hover:not(:disabled) {
+      background: var(--amber-500);
+      color: var(--obsidian-950);
+    }
+    .action-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      border-color: rgba(255, 255, 255, 0.15);
+      color: var(--text-muted);
+    }
+
+    /* Fossil List */
+    .fossil-item {
+      background: rgba(24, 24, 27, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 7px 9px;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font-family: inherit;
+    }
+    .fossil-item:hover {
+      border-color: var(--amber-400);
+    }
+    .fossil-item.discovered {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 28, 24, 0.78);
+    }
+    .fossil-item-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .fossil-item-loc {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* Fracture (Planetary Defense) */
+    .fracture-meter-box {
+      background: rgba(14, 20, 30, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .fracture-meter-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--cyan-400);
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .fracture-bar-bg {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .fracture-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #38bdf8);
+      transition: width 0.25s ease;
+    }
+    .fracture-status {
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 5px;
+      line-height: 1.3;
+    }
+
+    /* Bottom Globe-Timeline Bar */
+    .timeline-bar {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-amber);
+      border-radius: 8px;
+      padding: 8px 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .timeline-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .playback-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .play-btn {
+      min-width: 82px;
+      height: 34px;
+      background: var(--amber-500);
+      color: var(--obsidian-950);
+      border: none;
+      border-radius: 5px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .play-btn:hover { background: var(--amber-400); }
+    .play-btn:active { transform: scale(0.97); }
+
+    .time-readout {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--amber-300);
+      min-width: 130px;
+      text-align: center;
+    }
+
+    .scrubber-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #timeline-slider {
+      width: 100%;
+      accent-color: var(--amber-500);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .phase-ticks {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+    .phase-tick {
+      text-align: center;
+      padding: 2px 4px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: color 0.15s, background 0.15s;
+    }
+    .phase-tick:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .phase-tick.active {
+      color: var(--amber-300);
+      background: rgba(245, 158, 11, 0.18);
+      font-weight: 700;
+    }
+
+    /* Fullscreen Title & End-of-Simulation Overlays */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at 50% 45%, rgba(15, 12, 8, 0.52), rgba(9, 9, 11, 0.88));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      background: rgba(12, 12, 16, 0.9);
+      border: 1px solid var(--amber-500);
+      border-radius: 10px;
+      padding: 28px 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), 0 0 40px rgba(245, 158, 11, 0.18);
+      backdrop-filter: blur(12px);
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--amber-400);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .title-main {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      color: var(--text-primary);
+      text-shadow: 0 2px 18px rgba(245, 158, 11, 0.35);
+      margin-bottom: 12px;
+    }
+    .title-main span {
+      color: var(--amber-400);
+    }
+
+    .title-objective {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 220px;
+      min-height: 48px;
+      padding: 12px 28px;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #09090b;
+      border: none;
+      border-radius: 6px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(245, 158, 11, 0.4);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 30px rgba(251, 191, 36, 0.55);
+    }
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .title-hint {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 14px;
+    }
+
+    /* End-of-Simulation Report */
+    .report-card {
+      max-width: 640px;
+      width: 100%;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: rgba(12, 12, 16, 0.96);
+      border: 1px solid var(--amber-500);
+      border-radius: 10px;
+      padding: 22px 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+    }
+    .report-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .report-stat {
+      background: rgba(24, 24, 27, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .report-stat-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .report-stat-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--amber-300);
+      margin-top: 2px;
+    }
+    .report-clades {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 12px 0 18px;
+    }
+    .report-clade-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(24, 24, 27, 0.72);
+      padding: 7px 10px;
+      border-radius: 5px;
+      font-size: 13px;
+    }
+    .badge-survived {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--emerald-400);
+    }
+    .badge-extinct {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--crimson-500);
+    }
+    .report-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    /* Responsive adjustments for editor pane (~820px) and mobile landscape (844x390) */
+    @media (max-width: 920px) {
+      .science-panel {
+        width: 270px;
+      }
+      .brand-sub { display: none; }
+      .metric-cell { min-width: 60px; padding: 0 6px; }
+      .metric-val { font-size: 13px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root { padding: 6px 10px; gap: 5px; }
+      .brand-plate { padding: 4px 8px; }
+      .brand-title { font-size: 12px; }
+      .metrics-strip { padding: 3px 6px; }
+      .metric-val { font-size: 12px; }
+      .phase-banner { padding: 5px 8px; max-width: 210px; }
+      .phase-desc { display: none; }
+      .domino-feed { max-height: 85px; max-width: 210px; }
+      .timeline-bar { padding: 5px 10px; gap: 3px; }
+      .phase-ticks { font-size: 9px; }
+      .science-panel { width: 255px; }
+      .title-card { padding: 16px 18px; }
+      .title-objective { font-size: 13px; margin-bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="globe-canvas"></canvas>
+
+  <div id="hud-root" class="hud-hidden">
+    <!-- Top Bar -->
+    <div class="top-bar">
+      <div class="brand-plate interactive">
+        <div class="brand-dot"></div>
+        <div>
+          <div class="brand-title">CHICXULUB // K–PG</div>
+          <div class="brand-sub">66.0 Ma PALEOGEOPHYSICS</div>
+        </div>
+      </div>
+
+      <div class="metrics-strip interactive" aria-label="Global Metrics">
+        <div class="metric-cell">
+          <span class="metric-label">Temp</span>
+          <span class="metric-val" id="m-temp">+21°C</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Sunlight</span>
+          <span class="metric-val" id="m-sun">100%</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Sulfate</span>
+          <span class="metric-val" id="m-sulfate">0%</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Survival</span>
+          <span class="metric-val good" id="m-bio">100%</span>
+        </div>
+      </div>
+
+      <div class="top-actions interactive">
+        <div class="rp-badge" id="m-rp" title="Research Points">RP: 45</div>
+        <button class="icon-btn" id="btn-panel-toggle" title="Toggle Science Drawer">LAB</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio">SFX ON</button>
+        <button class="icon-btn" id="btn-reset" title="Reset Simulation">RESET</button>
+      </div>
+    </div>
+
+    <!-- Middle Stage -->
+    <div class="mid-stage">
+      <div class="left-column">
+        <div class="phase-banner interactive">
+          <div class="phase-kicker" id="phase-kicker">PHASE I · MINUTES</div>
+          <div class="phase-name" id="phase-name">Impact &amp; Shockwave</div>
+          <div class="phase-desc" id="phase-desc">10 km bolide strikes shallow Yucatan carbonate seas at 20 km/s.</div>
+        </div>
+
+        <div class="fossil-callout interactive" id="fossil-callout">
+          <div class="fossil-callout-head">
+            <span class="fossil-callout-title" id="fc-title">Fossil Site</span>
+            <button class="fossil-close" id="fc-close" aria-label="Close">×</button>
+          </div>
+          <div class="fossil-callout-body" id="fc-body"></div>
+          <div class="fossil-callout-reward" id="fc-reward"></div>
+        </div>
+
+        <div class="domino-feed interactive" id="domino-feed"></div>
+      </div>
+
+      <!-- Right Science Panel -->
+      <aside class="science-panel interactive" id="science-panel">
+        <div class="panel-tabs">
+          <button class="tab-btn active" data-tab="traits">Traits</button>
+          <button class="tab-btn" data-tab="insights">Deck</button>
+          <button class="tab-btn" data-tab="fossils">Fossils</button>
+          <button class="tab-btn" data-tab="fracture">Defense</button>
+        </div>
+        <div class="panel-body" id="panel-body"></div>
+      </aside>
+    </div>
+
+    <!-- Bottom Globe-Timeline Bar -->
+    <div class="timeline-bar interactive">
+      <div class="timeline-controls-row">
+        <div class="playback-group">
+          <button class="play-btn" id="btn-play">PAUSE</button>
+          <button class="icon-btn active" data-speed="1" id="btn-s1">1×</button>
+          <button class="icon-btn" data-speed="2" id="btn-s2">2×</button>
+          <button class="icon-btn" data-speed="4" id="btn-s4">4×</button>
+        </div>
+        <div class="time-readout" id="time-readout">T+00m 00s</div>
+        <div class="playback-group">
+          <button class="icon-btn" id="btn-center">CRATER</button>
+          <button class="icon-btn" id="btn-report" style="display:none;">REPORT</button>
+        </div>
+      </div>
+
+      <div class="scrubber-wrap">
+        <input type="range" id="timeline-slider" min="0" max="100" step="0.1" value="0" aria-label="Crisis Timeline">
+        <div class="phase-ticks">
+          <div class="phase-tick active" data-jump="2">I. MINUTES · IMPACT</div>
+          <div class="phase-tick" data-jump="28">II. HOURS · TSUNAMI</div>
+          <div class="phase-tick" data-jump="54">III. MONTHS · DARKNESS</div>
+          <div class="phase-tick" data-jump="78">IV. YEARS · WINTER</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="modal-backdrop" id="title-modal">
+    <div class="title-card">
+      <div class="title-kicker">PALEOGEOPHYSICS CRISIS TIMELINE · 66 Ma</div>
+      <h1 class="title-main">CHICXULUB: <span>IMPACT WINTER</span></h1>
+      <p class="title-objective">
+        Model the hour-by-hour K–Pg extinction cascade from Yucatan impact to multi-year sulfate winter.
+        Test survival traits, uncover boundary fossils, draw scientific insights—or fracture the timeline with planetary defense.
+      </p>
+      <button class="primary-cta" id="btn-start">BEGIN SIMULATION</button>
+      <div class="title-hint" id="title-hint">Drag globe to rotate · Click golden diamonds for fossils · Space to Play/Pause</div>
+    </div>
+  </div>
+
+  <!-- End-of-Simulation Report Modal -->
+  <div class="modal-backdrop hidden" id="report-modal">
+    <div class="report-card">
+      <div class="title-kicker" id="rep-kicker">K–PG BOUNDARY REPORT · T+10 YEARS</div>
+      <h2 class="title-main" style="font-size: 28px; text-align: left;" id="rep-title">EXTINCTION CASCADE COMPLETE</h2>
+      <p class="title-objective" style="text-align: left; font-size: 14px; margin-bottom: 12px;" id="rep-summary"></p>
+
+      <div class="report-grid">
+        <div class="report-stat">
+          <div class="report-stat-label">Global Survival</div>
+          <div class="report-stat-val" id="rep-bio">0%</div>
+        </div>
+        <div class="report-stat">
+          <div class="report-stat-label">Min Temperature</div>
+          <div class="report-stat-val" id="rep-temp">0°C</div>
+        </div>
+        <div class="report-stat">
+          <div class="report-stat-label">Fossils Analyzed</div>
+          <div class="report-stat-val" id="rep-fossils">0 / 6</div>
+        </div>
+        <div class="report-stat">
+          <div class="report-stat-label">Timeline Status</div>
+          <div class="report-stat-val" id="rep-status">HISTORIC</div>
+        </div>
+      </div>
+
+      <div class="section-heading">CLADE SURVIVAL OUTCOMES</div>
+      <div class="report-clades" id="rep-clades"></div>
+
+      <div class="report-actions">
+        <button class="icon-btn" id="btn-rep-inspect">INSPECT GLOBE</button>
+        <button class="primary-cta" style="min-width: 170px; min-height: 40px; font-size: 14px;" id="btn-rep-restart">RUN NEW MODEL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Slime Mold Transit</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #0e1013;
+      --agar: #141619;
+      --panel-bg: rgba(16, 19, 24, 0.88);
+      --panel-border: rgba(255, 184, 0, 0.24);
+      --amber: #ffb800;
+      --amber-bright: #ffe066;
+      --amber-dim: rgba(255, 184, 0, 0.16);
+      --cyan: #38bdf8;
+      --magenta: #f43f5e;
+      --text-main: #f3f5f8;
+      --text-muted: #9aa5b4;
+      --success: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #191d24 0%, #0d0f13 100%);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', system-ui, sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-card {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Top-left Mode & Objective bar */
+    .mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn:hover {
+      border-color: rgba(255, 184, 0, 0.5);
+      color: var(--text-main);
+    }
+
+    .mode-btn.active {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber-bright);
+      box-shadow: 0 0 12px rgba(255, 184, 0, 0.25);
+    }
+
+    /* Top-center / right telemetry metrics */
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 7px 14px;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 64px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .metric-value {
+      font-family: 'Space Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--amber-bright);
+      line-height: 1.25;
+    }
+
+    .metric-value.ok {
+      color: var(--success);
+    }
+
+    .metric-value.warn {
+      color: var(--magenta);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+
+    .icon-btn.dormant-active {
+      background: rgba(255, 184, 0, 0.22);
+      border-color: var(--amber);
+      color: var(--amber-bright);
+      box-shadow: 0 0 12px rgba(255, 184, 0, 0.35);
+    }
+
+    /* Bottom Dock: Tools + Sliders */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tools-panel {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 9px;
+      flex-wrap: wrap;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 40px;
+    }
+
+    .tool-btn:hover {
+      border-color: rgba(255, 184, 0, 0.5);
+    }
+
+    .tool-btn.active {
+      background: rgba(255, 184, 0, 0.18);
+      border-color: var(--amber);
+      color: var(--amber-bright);
+      box-shadow: 0 0 12px rgba(255, 184, 0, 0.25);
+    }
+
+    .tool-btn.tool-hazard.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--cyan);
+      color: #bae6fd;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+    }
+
+    .tool-btn.tool-inhibitor.active {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: var(--magenta);
+      color: #fecdd3;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.25);
+    }
+
+    .tool-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .tool-count {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.45);
+      color: var(--text-muted);
+    }
+
+    .tool-btn.active .tool-count {
+      color: var(--text-main);
+    }
+
+    /* Tuning sliders panel */
+    .tuning-panel {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 14px;
+      flex-wrap: wrap;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 122px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .slider-val {
+      font-family: 'Space Mono', monospace;
+      color: var(--amber-bright);
+      font-size: 11px;
+    }
+
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--amber);
+      border: 2px solid #141619;
+      box-shadow: 0 0 8px rgba(255, 184, 0, 0.65);
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .speed-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-muted);
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      min-height: 36px;
+    }
+
+    .speed-btn.active {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+
+    /* Subtle objective hint pill */
+    #hint-pill {
+      position: fixed;
+      left: 50%;
+      top: 68px;
+      transform: translateX(-50%);
+      pointer-events: none;
+      background: rgba(16, 19, 24, 0.82);
+      border: 1px solid rgba(255, 184, 0, 0.25);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      z-index: 9;
+      transition: opacity 0.25s ease;
+    }
+
+    #hint-pill strong {
+      color: var(--amber-bright);
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 50%, rgba(14, 16, 19, 0.35) 0%, rgba(10, 12, 16, 0.86) 100%);
+      padding: 20px;
+      transition: opacity 0.3s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      max-width: 520px;
+      width: 100%;
+      background: rgba(16, 19, 24, 0.92);
+      border: 1px solid rgba(255, 184, 0, 0.42);
+      border-radius: 18px;
+      padding: 28px 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(255, 184, 0, 0.12);
+      backdrop-filter: blur(10px);
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+      background: rgba(255, 184, 0, 0.12);
+      border: 1px solid rgba(255, 184, 0, 0.3);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .title-card h1 {
+      margin: 0 0 10px;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--amber-bright);
+      text-shadow: 0 0 24px rgba(255, 184, 0, 0.45);
+      line-height: 1.08;
+    }
+
+    .title-desc {
+      margin: 0 0 18px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #c8d1dc;
+    }
+
+    .title-modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .title-mode-pick {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 8px;
+      cursor: pointer;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      transition: all 0.15s ease;
+    }
+
+    .title-mode-pick:hover {
+      border-color: rgba(255, 184, 0, 0.5);
+    }
+
+    .title-mode-pick.selected {
+      background: rgba(255, 184, 0, 0.16);
+      border-color: var(--amber);
+      box-shadow: 0 0 14px rgba(255, 184, 0, 0.22);
+    }
+
+    .title-mode-pick strong {
+      display: block;
+      font-size: 13px;
+      color: var(--amber-bright);
+      margin-bottom: 3px;
+    }
+
+    .title-mode-pick span {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.25;
+    }
+
+    .primary-cta {
+      width: 100%;
+      background: linear-gradient(135deg, #ffb800 0%, #ffe066 100%);
+      color: #141619;
+      border: none;
+      border-radius: 11px;
+      padding: 13px 24px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(255, 184, 0, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 28px rgba(255, 184, 0, 0.55);
+    }
+
+    .primary-cta:active {
+      transform: translateY(1px);
+    }
+
+    /* Result Modal (Victory / Time Up) */
+    #result-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 12, 16, 0.78);
+      padding: 20px;
+      transition: opacity 0.25s ease;
+    }
+
+    #result-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .result-card {
+      max-width: 440px;
+      width: 100%;
+      background: rgba(18, 22, 28, 0.96);
+      border: 1px solid rgba(255, 184, 0, 0.45);
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .result-card h2 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      color: var(--amber-bright);
+    }
+
+    .result-card p {
+      margin: 0 0 16px;
+      color: #c8d1dc;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .result-stat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px 6px;
+    }
+
+    .result-stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .result-stat-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      color: var(--amber-bright);
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .secondary-cta {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .secondary-cta:hover {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Compact / Mobile adjustments */
+    @media (max-width: 860px) {
+      #hud {
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      .mode-btn {
+        font-size: 11px;
+        padding: 4px 7px;
+      }
+      .telemetry-bar {
+        gap: 8px;
+        padding: 4px 8px;
+      }
+      .metric {
+        min-width: 44px;
+      }
+      .metric-value {
+        font-size: 13px;
+      }
+      .tool-btn {
+        font-size: 11px;
+        padding: 5px 7px;
+        min-height: 36px;
+      }
+      .slider-group {
+        min-width: 82px;
+      }
+      .tuning-panel {
+        gap: 8px;
+        padding: 5px 8px;
+      }
+      #hint-pill {
+        display: none;
+      }
+    }
+
+    @media (max-height: 440px) {
+      /* Landscape phone layout: keep top and bottom on single slim rows */
+      .hud-top, .hud-bottom {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .mode-bar, .telemetry-bar, .top-actions, .tools-panel, .tuning-panel {
+        flex-wrap: nowrap;
+        padding: 3px 6px;
+        gap: 4px;
+      }
+      .icon-btn {
+        font-size: 11px;
+        padding: 4px 7px;
+        min-height: 30px;
+      }
+      .metric-label {
+        font-size: 9px;
+      }
+      .metric-value {
+        font-size: 12px;
+      }
+      .tool-btn {
+        min-height: 32px;
+        padding: 4px 7px;
+        font-size: 11px;
+        gap: 5px;
+      }
+      .speed-btn {
+        min-height: 30px;
+        padding: 3px 6px;
+        font-size: 11px;
+      }
+      .slider-group {
+        min-width: 72px;
+      }
+      .slider-head {
+        font-size: 9px;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-desc {
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+      .title-modes {
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hint-pill" class="hidden">
+    Click agar to place <strong id="hint-tool-name">Oat Flake</strong> • Tune rules to prune dead ends
+  </div>
+
+  <!-- Live HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card mode-bar" role="tablist" aria-label="Game Modes">
+        <button class="mode-btn active" data-mode="tokyo">Tokyo Transit</button>
+        <button class="mode-btn" data-mode="maze">Maze Solver</button>
+        <button class="mode-btn" data-mode="sandbox">Free Petri Dish</button>
+      </div>
+
+      <div class="hud-card telemetry-bar">
+        <div class="metric">
+          <span class="metric-label">Cities</span>
+          <span class="metric-value" id="stat-cities">1/10</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Flow Score</span>
+          <span class="metric-value" id="stat-score">0</span>
+        </div>
+        <div class="metric" id="metric-target">
+          <span class="metric-label">Target</span>
+          <span class="metric-value" id="stat-target">82</span>
+        </div>
+        <div class="metric" id="metric-time">
+          <span class="metric-label">Time</span>
+          <span class="metric-value" id="stat-time">120s</span>
+        </div>
+      </div>
+
+      <div class="hud-card top-actions">
+        <button class="icon-btn" id="btn-dormancy" title="Toggle Spore Dormancy (Space)">
+          <span id="dormancy-dot">●</span> <span id="dormancy-label">Dormancy</span>
+        </button>
+        <button class="icon-btn" id="btn-reset" title="Reset Dish (R)">Reset</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">SFX On</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="hud-card tools-panel" role="toolbar" aria-label="Placement Tools">
+        <button class="tool-btn active" data-tool="oat" title="Place Oat-Flake City (1)">
+          <span class="tool-dot" style="background:#ffe066;box-shadow:0 0 6px #ffb800;"></span>
+          <span>Oat Flake</span>
+          <span class="tool-count" id="count-oat">6</span>
+        </button>
+        <button class="tool-btn tool-hazard" data-tool="hazard" title="Place Light-Hazard Mountain (2)">
+          <span class="tool-dot" style="background:#38bdf8;box-shadow:0 0 6px #38bdf8;"></span>
+          <span>Light Hazard</span>
+          <span class="tool-count" id="count-hazard">10</span>
+        </button>
+        <button class="tool-btn tool-inhibitor" data-tool="inhibitor" title="Drop Bitter Inhibitor (3)">
+          <span class="tool-dot" style="background:#f43f5e;box-shadow:0 0 6px #f43f5e;"></span>
+          <span>Inhibitor</span>
+          <span class="tool-count" id="count-inhibitor">6</span>
+        </button>
+        <button class="tool-btn" data-tool="erase" title="Erase Placed Node (4)">
+          <span class="tool-dot" style="background:#94a3b8;"></span>
+          <span>Erase</span>
+        </button>
+      </div>
+
+      <div class="hud-card tuning-panel">
+        <div class="slider-group">
+          <div class="slider-head">
+            <span>Reinforce</span>
+            <span class="slider-val" id="val-reinforce">1.40</span>
+          </div>
+          <input type="range" id="slider-reinforce" min="0.4" max="2.6" step="0.05" value="1.4">
+        </div>
+        <div class="slider-group">
+          <div class="slider-head">
+            <span>Pruning</span>
+            <span class="slider-val" id="val-decay">0.55</span>
+          </div>
+          <input type="range" id="slider-decay" min="0.15" max="1.35" step="0.05" value="0.55">
+        </div>
+        <div class="speed-group" aria-label="Simulation Speed">
+          <button class="speed-btn active" data-speed="1">1x</button>
+          <button class="speed-btn" data-speed="2">2x</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">Physarum polycephalum • Bio-Computing Lab</div>
+      <h1>Slime Mold Transit</h1>
+      <p class="title-desc">
+        Guide a single brainless yellow slime-mold cell across an agar petri dish.
+        Expand everywhere first, then reinforce high-flow nutrient veins and prune dead ends to beat human transit maps.
+      </p>
+      <div class="title-modes">
+        <button class="title-mode-pick selected" data-pick="tokyo">
+          <strong>Tokyo Transit</strong>
+          <span>Link 10 rail hubs &amp; beat score 82</span>
+        </button>
+        <button class="title-mode-pick" data-pick="maze">
+          <strong>Maze Solver</strong>
+          <span>Solve agar maze &amp; prune dead ends</span>
+        </button>
+        <button class="title-mode-pick" data-pick="sandbox">
+          <strong>Free Petri Dish</strong>
+          <span>Open agar lab with unlimited tools</span>
+        </button>
+      </div>
+      <button class="primary-cta" id="btn-start">Start Culture</button>
+    </div>
+  </div>
+
+  <!-- Result Overlay -->
+  <div id="result-overlay" class="hidden">
+    <div class="result-card">
+      <h2 id="result-title">Network Optimized!</h2>
+      <p id="result-desc">Your slime mold beat Tokyo's baseline rail efficiency.</p>
+      <div class="result-stats">
+        <div class="result-stat">
+          <div class="result-stat-label">Flow Score</div>
+          <div class="result-stat-val" id="res-score">86</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-label">Cities</div>
+          <div class="result-stat-val" id="res-cities">10/10</div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-label">Time Left</div>
+          <div class="result-stat-val" id="res-time">42s</div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button class="secondary-cta" id="btn-result-retry">Retry Dish</button>
+        <button class="primary-cta" id="btn-result-next" style="flex:1.2;">Next Mode</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

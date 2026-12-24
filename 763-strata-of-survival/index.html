@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Strata of Survival — The Big Five Mass Extinction Simulator</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0d1117;
+      --bg-panel: rgba(17, 23, 32, 0.88);
+      --bg-panel-solid: #111720;
+      --border-strata: rgba(94, 234, 212, 0.24);
+      --border-subtle: rgba(148, 163, 184, 0.18);
+      --text-main: #e6edf3;
+      --text-dim: #8b9bb4;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --coral: #fb7185;
+      --magenta: #e879f9;
+      --violet: #a78bfa;
+      --danger: #f43f5e;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      touch-action: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD OVERLAY */
+    #hud-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      gap: 6px;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #hud-overlay.visible {
+      opacity: 1;
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    /* TOP BAR */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strata);
+      border-radius: 10px;
+      padding: 6px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
+    }
+
+    .era-stepper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .era-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(22, 27, 34, 0.85);
+      color: var(--text-dim);
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      line-height: 1.15;
+    }
+
+    .era-pill .era-ma {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      opacity: 0.72;
+    }
+
+    .era-pill:hover {
+      border-color: rgba(34, 211, 238, 0.55);
+      color: var(--text-main);
+    }
+
+    .era-pill.active {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.25);
+    }
+
+    .era-pill.completed {
+      border-color: rgba(52, 211, 153, 0.5);
+      color: var(--emerald);
+    }
+
+    .era-pill.shocking {
+      border-color: var(--coral);
+      background: rgba(244, 63, 94, 0.22);
+      color: #ffe4e6;
+      animation: pulseBorder 1.1s infinite;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 8px rgba(244, 63, 94, 0.4); }
+      50% { box-shadow: 0 0 18px rgba(244, 63, 94, 0.85); }
+    }
+
+    .top-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kpi-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding: 2px 8px;
+      border-left: 2px solid var(--border-strata);
+    }
+
+    .kpi-label {
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--cyan);
+      line-height: 1.1;
+    }
+
+    .kpi-value.warn { color: var(--amber); }
+    .kpi-value.danger { color: var(--coral); }
+    .kpi-value.good { color: var(--emerald); }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ctrl-btn {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(22, 27, 34, 0.9);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.14);
+    }
+
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(251, 146, 60, 0.28));
+      border-color: var(--coral);
+      color: #fff1f2;
+    }
+
+    .ctrl-btn.primary:hover {
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.45), rgba(251, 146, 60, 0.45));
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.4);
+    }
+
+    .ctrl-btn.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.15);
+    }
+
+    /* MIDDLE STATUS STRIP */
+    #mid-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #crisis-banner {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(17, 23, 32, 0.86);
+      border: 1px solid var(--border-strata);
+      backdrop-filter: blur(6px);
+      max-width: 560px;
+      transition: all 0.25s ease;
+    }
+
+    #crisis-banner.alert {
+      background: rgba(55, 14, 26, 0.9);
+      border-color: var(--coral);
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.3);
+    }
+
+    #crisis-banner.recovery {
+      background: rgba(10, 42, 36, 0.9);
+      border-color: var(--emerald);
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.28);
+    }
+
+    .crisis-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      flex-shrink: 0;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    #crisis-banner.alert .crisis-dot {
+      background: var(--coral);
+      box-shadow: 0 0 10px var(--coral);
+    }
+
+    #crisis-banner.recovery .crisis-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+
+    #crisis-title {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      text-transform: uppercase;
+    }
+
+    #crisis-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.3;
+    }
+
+    #env-strip {
+      display: flex;
+      gap: 6px;
+      background: rgba(17, 23, 32, 0.84);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 5px 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .env-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 54px;
+    }
+
+    .env-stat span:first-child {
+      font-size: 9px;
+      color: var(--text-dim);
+      letter-spacing: 0.06em;
+    }
+
+    .env-stat span:last-child {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    /* BOTTOM DOCK */
+    #bottom-dock {
+      display: grid;
+      grid-template-columns: minmax(280px, 1.32fr) minmax(280px, 1fr);
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .dock-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strata);
+      border-radius: 10px;
+      padding: 8px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .wave-legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+    }
+
+    #wave-chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 112px;
+      border-radius: 6px;
+      background: rgba(10, 14, 20, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      overflow: hidden;
+    }
+
+    #wave-chart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* INSPECTOR & ACTIONS */
+    .guild-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .guild-card {
+      background: rgba(13, 17, 23, 0.82);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 0.2s ease;
+    }
+
+    .guild-card.stressed {
+      border-color: rgba(244, 63, 94, 0.65);
+    }
+
+    .guild-card.pivoting {
+      border-color: rgba(34, 211, 238, 0.75);
+    }
+
+    .guild-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .guild-name {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .guild-count {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: #ffffff;
+    }
+
+    .guild-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      color: var(--text-dim);
+      gap: 4px;
+    }
+
+    .guild-bar-bg {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .guild-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.2s ease;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    #btn-radiation {
+      flex: 1;
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      padding: 8px 12px;
+      border-radius: 7px;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(16, 42, 36, 0.7);
+      color: #a7f3d0;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-transform: uppercase;
+    }
+
+    #btn-radiation.ready {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(34, 211, 238, 0.35));
+      border-color: var(--emerald);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+      animation: radPulse 1.5s infinite;
+    }
+
+    #btn-radiation:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      animation: none;
+      box-shadow: none;
+    }
+
+    @keyframes radPulse {
+      0%, 100% { box-shadow: 0 0 10px rgba(52, 211, 153, 0.4); }
+      50% { box-shadow: 0 0 22px rgba(34, 211, 238, 0.8); }
+    }
+
+    .corridor-hint {
+      font-size: 10px;
+      color: var(--cyan);
+      opacity: 0.9;
+      white-space: nowrap;
+    }
+
+    /* TITLE SCREEN OVERLAY */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(13, 17, 23, 0.52), rgba(7, 10, 15, 0.86));
+      transition: opacity 0.4s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      max-width: 640px;
+      width: 100%;
+      background: rgba(13, 19, 28, 0.9);
+      border: 1px solid rgba(34, 211, 238, 0.42);
+      border-radius: 14px;
+      padding: 26px 28px;
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.65), 0 0 40px rgba(34, 211, 238, 0.12);
+      backdrop-filter: blur(10px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      background: rgba(34, 211, 238, 0.08);
+    }
+
+    .title-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 46px);
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      color: #ffffff;
+      text-shadow: 0 0 24px rgba(34, 211, 238, 0.45);
+    }
+
+    .title-sub {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      max-width: 520px;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(22, 27, 34, 0.82);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pillar-tag {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .pillar p {
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-dim);
+    }
+
+    #btn-start {
+      margin-top: 4px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.1em;
+      padding: 12px 34px;
+      border-radius: 9px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.25), rgba(52, 211, 153, 0.28));
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #btn-start:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(34, 211, 238, 0.6);
+    }
+
+    /* SUMMARY / REPORT OVERLAY */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(7, 10, 15, 0.82);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #summary-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .summary-card {
+      max-width: 620px;
+      width: 100%;
+      background: rgba(15, 21, 30, 0.96);
+      border: 1px solid var(--border-strata);
+      border-radius: 14px;
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .summary-card h2 {
+      font-family: var(--font-display);
+      font-size: 24px;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: rgba(22, 27, 34, 0.88);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-box .val {
+      font-family: var(--font-display);
+      font-size: 22px;
+      color: #ffffff;
+    }
+
+    .stat-box .lbl {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    #era-report-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .era-report-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: rgba(13, 17, 23, 0.85);
+      border-radius: 6px;
+      border-left: 3px solid var(--cyan);
+      font-size: 11px;
+    }
+
+    #btn-restart {
+      align-self: center;
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      padding: 10px 26px;
+      border-radius: 8px;
+      border: 1px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.22);
+      color: #ffffff;
+      cursor: pointer;
+    }
+
+    /* RESPONSIVE / EDITOR PANE & PHONE LANDSCAPE */
+    @media (max-width: 920px) {
+      #top-bar { padding: 5px 7px; gap: 5px; }
+      .era-pill { padding: 3px 6px; font-size: 10px; }
+      .kpi-value { font-size: 13px; }
+      #wave-chart-wrap { height: 92px; }
+      .title-pillars { grid-template-columns: 1fr; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-overlay { padding: 4px 6px; gap: 3px; }
+      #top-bar { padding: 3px 6px; gap: 4px; flex-wrap: nowrap; overflow-x: auto; }
+      .era-pill { padding: 2px 5px; font-size: 9px; min-height: 28px !important; }
+      .era-pill .era-ma { display: none; }
+      .kpi-chip { padding: 1px 5px; }
+      .kpi-label { font-size: 8px; }
+      .kpi-value { font-size: 11px; }
+      .ctrl-btn { padding: 3px 6px; font-size: 9px; min-height: 28px !important; }
+      #crisis-banner { padding: 3px 8px; }
+      #crisis-title { font-size: 10px; }
+      #crisis-desc { display: none; }
+      #env-strip { padding: 2px 6px; gap: 4px; }
+      .env-stat { min-width: 42px; }
+      .env-stat span:first-child { font-size: 8px; }
+      .env-stat span:last-child { font-size: 11px; }
+      #wave-chart-wrap { height: 50px; }
+      .dock-panel { padding: 4px 6px; gap: 3px; }
+      .panel-title { font-size: 9px; }
+      .wave-legend { font-size: 8px; gap: 5px; }
+      .guild-card { padding: 3px 5px; }
+      .guild-name { font-size: 9px; }
+      .guild-count { font-size: 10px; white-space: nowrap; }
+      .guild-meta { display: none; }
+      #btn-radiation { padding: 4px 8px; font-size: 10px; min-height: 30px !important; }
+      .title-card { padding: 14px 18px; gap: 8px; }
+      .title-pillars { display: none; }
+    }
+
+    @media (pointer: coarse) {
+      .ctrl-btn, .era-pill, #btn-radiation, #btn-start, #btn-restart {
+        min-height: 38px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-badge">Macro-Evolution &amp; Foodweb Simulator</div>
+      <h1>STRATA OF SURVIVAL</h1>
+      <p class="title-sub">
+        Guide a prehistoric ecosystem across Earth's <strong>Big Five</strong> mass extinction bottlenecks.
+        Observe why hyper-specialized apex giants collapse first while adaptable generalists seed the next evolutionary era.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <span class="pillar-tag" style="color: var(--cyan);">1. Migration Corridors</span>
+          <p>Drag between landmasses to draw glowing escape paths guiding vulnerable herds to safe refuges.</p>
+        </div>
+        <div class="pillar">
+          <span class="pillar-tag" style="color: var(--coral);">2. Big Five Shocks</span>
+          <p>Endure Glaciation, Ocean Anoxia, Siberian Traps Acid Rain, Volcanism, and K-Pg Ash Veils.</p>
+        </div>
+        <div class="pillar">
+          <span class="pillar-tag" style="color: var(--emerald);">3. Adaptive Radiation</span>
+          <p>After each bottleneck, trigger evolutionary bursts as surviving generalists radiate into empty niches.</p>
+        </div>
+      </div>
+      <button id="btn-start" type="button">BEGIN SIMULATION</button>
+    </div>
+  </div>
+
+  <!-- HUD OVERLAY -->
+  <div id="hud-overlay">
+    <div id="top-stack" style="display:flex; flex-direction:column; gap:6px; pointer-events:none;">
+    <!-- TOP BAR -->
+    <div id="top-bar" class="hud-interactive">
+      <div class="era-stepper" id="era-stepper"></div>
+
+      <div class="top-telemetry">
+        <div class="kpi-chip">
+          <span class="kpi-label">Biodiversity</span>
+          <span class="kpi-value" id="kpi-biodiversity">84%</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Survival</span>
+          <span class="kpi-value good" id="kpi-survival">100%</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Lineages</span>
+          <span class="kpi-value" id="kpi-lineages">24</span>
+        </div>
+      </div>
+
+      <div class="sim-controls">
+        <button id="btn-playpause" class="ctrl-btn" type="button" title="Pause or Resume">PAUSE</button>
+        <button id="btn-speed" class="ctrl-btn" type="button" title="Simulation Speed">1x</button>
+        <button id="btn-shock" class="ctrl-btn primary" type="button" title="Trigger Extinction Shock">TRIGGER SHOCK</button>
+        <button id="btn-clear-paths" class="ctrl-btn" type="button" title="Clear Migration Corridors">CLEAR PATHS</button>
+        <button id="btn-mute" class="ctrl-btn" type="button" title="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+
+    <!-- MIDDLE STATUS STRIP -->
+    <div id="mid-strip">
+      <div id="crisis-banner">
+        <div class="crisis-dot"></div>
+        <div>
+          <div id="crisis-title">ORDOVICIAN STABLE EPOCH</div>
+          <div id="crisis-desc">Drag between biomes to draw migration corridors before the extinction bottleneck strikes.</div>
+        </div>
+      </div>
+
+      <div id="env-strip">
+        <div class="env-stat">
+          <span>TEMP</span>
+          <span id="env-temp">+18°C</span>
+        </div>
+        <div class="env-stat">
+          <span>OCEAN O₂</span>
+          <span id="env-o2">92%</span>
+        </div>
+        <div class="env-stat">
+          <span>CANOPY</span>
+          <span id="env-canopy">95%</span>
+        </div>
+        <div class="env-stat">
+          <span>SUNLIGHT</span>
+          <span id="env-sun">100%</span>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <!-- BOTTOM DOCK -->
+    <div id="bottom-dock">
+      <div class="dock-panel hud-interactive" id="wave-panel">
+        <div class="panel-header">
+          <span class="panel-title">Biodiversity Wave Strata</span>
+          <div class="wave-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#34d399"></span>Flora</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#22d3ee"></span>Generalists</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24"></span>Herbivores</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#a78bfa"></span>Marine</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#fb7185"></span>Apex</span>
+          </div>
+        </div>
+        <div id="wave-chart-wrap">
+          <canvas id="wave-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="dock-panel hud-interactive" id="inspector-panel">
+        <div class="panel-header">
+          <span class="panel-title">Ecological Niche &amp; Foodweb Inspector</span>
+          <span class="corridor-hint" id="corridor-hint">Drag biome → refuge</span>
+        </div>
+        <div class="guild-grid" id="guild-grid"></div>
+        <div class="action-row">
+          <button id="btn-radiation" type="button" disabled>ADAPTIVE RADIATION BURST</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL STRATA REPORT OVERLAY -->
+  <div id="summary-overlay">
+    <div class="summary-card">
+      <h2 id="summary-title">GEOLOGICAL STRATA REPORT</h2>
+      <p id="summary-subtitle" style="font-size:12px; color:#cbd5e1; line-height:1.45;"></p>
+      <div class="summary-stats">
+        <div class="stat-box">
+          <div class="val" id="sum-biodiv" style="color:var(--cyan)">0%</div>
+          <div class="lbl">Final Biodiversity</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="sum-gen-rate" style="color:var(--emerald)">0%</div>
+          <div class="lbl">Generalist Survival</div>
+        </div>
+        <div class="stat-box">
+          <div class="val" id="sum-spec-rate" style="color:var(--coral)">0%</div>
+          <div class="lbl">Apex Specialist Survival</div>
+        </div>
+      </div>
+      <div id="era-report-list"></div>
+      <button id="btn-restart" type="button">RUN NEW SIMULATION</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

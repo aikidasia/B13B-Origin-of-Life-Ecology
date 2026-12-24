@@ -1,0 +1,51 @@
+{
+  "hatchetfish_swim": {
+    "files": [
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f000",
+        "url": "assets/hatchetfish_swim/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f001",
+        "url": "assets/hatchetfish_swim/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f002",
+        "url": "assets/hatchetfish_swim/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f003",
+        "url": "assets/hatchetfish_swim/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f004",
+        "url": "assets/hatchetfish_swim/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f005",
+        "url": "assets/hatchetfish_swim/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f006",
+        "url": "assets/hatchetfish_swim/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "hatchetfish_swim__f007",
+        "url": "assets/hatchetfish_swim/frame_007.png"
+      },
+      {
+        "type": "animation",
+        "key": "hatchetfish_swim__anims",
+        "url": "assets/hatchetfish_swim/animation.json"
+      }
+    ]
+  }
+}

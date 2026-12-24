@@ -1,0 +1,71 @@
+{
+  "squid_swim": {
+    "files": [
+      {
+        "type": "image",
+        "key": "squid_swim__f000",
+        "url": "assets/squid_swim/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f001",
+        "url": "assets/squid_swim/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f002",
+        "url": "assets/squid_swim/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f003",
+        "url": "assets/squid_swim/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f004",
+        "url": "assets/squid_swim/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f005",
+        "url": "assets/squid_swim/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f006",
+        "url": "assets/squid_swim/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f007",
+        "url": "assets/squid_swim/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f008",
+        "url": "assets/squid_swim/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f009",
+        "url": "assets/squid_swim/frame_009.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f010",
+        "url": "assets/squid_swim/frame_010.png"
+      },
+      {
+        "type": "image",
+        "key": "squid_swim__f011",
+        "url": "assets/squid_swim/frame_011.png"
+      },
+      {
+        "type": "animation",
+        "key": "squid_swim__anims",
+        "url": "assets/squid_swim/animation.json"
+      }
+    ]
+  }
+}

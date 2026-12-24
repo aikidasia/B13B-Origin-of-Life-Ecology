@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Eight-Arm Reef Shift</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #042533;
+      --plate-bg: rgba(5, 34, 48, 0.86);
+      --plate-border: rgba(114, 236, 224, 0.35);
+      --accent-cyan: #52f2e0;
+      --accent-gold: #ffd166;
+      --accent-coral: #ff5d8f;
+      --accent-danger: #ff4d5a;
+      --accent-kelp: #3ee08f;
+      --text-main: #f4fcff;
+      --text-muted: #9fd8e3;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--text-main);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    /* Top HUD */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-top.hidden, .hud-bottom.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      border-radius: 14px;
+      padding: 7px 12px;
+      box-shadow: 0 6px 18px rgba(0, 14, 24, 0.45);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hearts-row {
+      display: flex;
+      gap: 4px;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .heart {
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.6));
+    }
+
+    .heart.empty {
+      opacity: 0.28;
+      filter: grayscale(1);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .hud-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+    }
+
+    .hud-value.gold { color: var(--accent-gold); }
+    .hud-value.cyan { color: var(--accent-cyan); }
+
+    /* Stealth status center pill */
+    .stealth-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 196px;
+      padding: 6px 14px;
+      gap: 4px;
+    }
+
+    .stealth-header {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.7);
+    }
+
+    .stealth-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-kelp);
+      box-shadow: 0 0 8px var(--accent-kelp);
+    }
+
+    .stealth-dot.exposed {
+      background: var(--accent-gold);
+      box-shadow: 0 0 8px var(--accent-gold);
+    }
+
+    .stealth-dot.alert {
+      background: var(--accent-danger);
+      box-shadow: 0 0 10px var(--accent-danger);
+    }
+
+    .stealth-bar-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .stealth-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #3ee08f, #ffd166, #ff4d5a);
+      transition: width 0.08s linear;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 12px;
+      border: 1.5px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--text-main);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 10px;
+      box-shadow: 0 4px 12px rgba(0, 14, 24, 0.4);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--accent-cyan);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Bottom Action Dock */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    .camo-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--plate-bg);
+      border: 1.5px solid var(--plate-border);
+      border-radius: 16px;
+      padding: 7px 10px;
+      box-shadow: 0 8px 22px rgba(0, 12, 22, 0.5);
+      backdrop-filter: blur(6px);
+    }
+
+    .swatch-btn {
+      position: relative;
+      cursor: pointer;
+      min-width: 54px;
+      min-height: 50px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: rgba(8, 42, 58, 0.9);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 6px;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .swatch-btn .chip {
+      width: 24px;
+      height: 14px;
+      border-radius: 5px;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+    }
+
+    .swatch-btn[data-camo="sand"] .chip {
+      background: repeating-linear-gradient(135deg, #e7c98b 0 4px, #c9a76a 4px 8px);
+    }
+    .swatch-btn[data-camo="brain"] .chip {
+      background: repeating-radial-gradient(circle at 30% 40%, #ff5da2 0 3px, #b0286b 3px 6px);
+    }
+    .swatch-btn[data-camo="staghorn"] .chip {
+      background: repeating-linear-gradient(45deg, #ff9f2e 0 4px, #d95b16 4px 8px);
+    }
+    .swatch-btn[data-camo="kelp"] .chip {
+      background: repeating-linear-gradient(90deg, #19b878 0 4px, #0d7a52 4px 8px);
+    }
+
+    .swatch-name {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+
+    .key-tag {
+      position: absolute;
+      top: -6px;
+      left: -5px;
+      background: #0a3447;
+      border: 1px solid rgba(114, 236, 224, 0.55);
+      color: var(--accent-cyan);
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 5px;
+      padding: 1px 5px;
+      line-height: 1.2;
+    }
+
+    .swatch-btn.active {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 14px rgba(82, 242, 224, 0.55);
+      transform: translateY(-2px);
+    }
+
+    .swatch-btn.suggested::after {
+      content: 'MATCH';
+      position: absolute;
+      bottom: -8px;
+      font-size: 9px;
+      font-weight: 700;
+      background: var(--accent-gold);
+      color: #16242b;
+      padding: 1px 5px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    .auto-camo-btn {
+      cursor: pointer;
+      min-width: 68px;
+      min-height: 50px;
+      border-radius: 12px;
+      border: 2px solid rgba(82, 242, 224, 0.55);
+      background: linear-gradient(180deg, #136d7c, #0b4454);
+      color: #ffffff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 10px;
+      position: relative;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .auto-camo-btn:active { transform: scale(0.94); }
+
+    .ability-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ability-btn {
+      position: relative;
+      cursor: pointer;
+      min-width: 82px;
+      min-height: 54px;
+      border-radius: 14px;
+      border: 2px solid var(--plate-border);
+      background: var(--plate-bg);
+      color: var(--text-main);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 6px 12px 8px;
+      box-shadow: 0 6px 18px rgba(0, 12, 22, 0.5);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .ability-btn:active { transform: scale(0.94); }
+    .ability-btn.ready-dash { border-color: #52f2e0; }
+    .ability-btn.ready-ink { border-color: #c28bff; }
+    .ability-btn.cooling { opacity: 0.62; }
+
+    .ability-sub {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .cooldown-bar {
+      position: absolute;
+      bottom: 2px;
+      left: 6px;
+      right: 6px;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--accent-cyan);
+      transform-origin: left;
+      transform: scaleX(1);
+    }
+
+    #btn-ink .cooldown-bar { background: #c28bff; }
+
+    /* Center Toast Banner (non-blocking) */
+    #toast-banner {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(6, 36, 52, 0.92);
+      border: 1.5px solid var(--accent-gold);
+      color: var(--accent-gold);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.04em;
+      padding: 7px 18px;
+      border-radius: 99px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    #toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Stage Clear, Game Over, Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(4, 34, 48, 0.42), rgba(2, 18, 28, 0.76));
+      z-index: 30;
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      background: linear-gradient(180deg, rgba(8, 49, 68, 0.95), rgba(4, 28, 42, 0.97));
+      border: 2px solid rgba(82, 242, 224, 0.55);
+      border-radius: 24px;
+      padding: 26px 28px 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 8, 16, 0.72), inset 0 1px 0 rgba(255,255,255,0.16);
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: rgba(82, 242, 224, 0.16);
+      border: 1px solid rgba(82, 242, 224, 0.45);
+      color: var(--accent-cyan);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 99px;
+      margin-bottom: 10px;
+    }
+
+    .game-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5.4vw, 48px);
+      line-height: 1.04;
+      margin: 0 0 10px;
+      color: #ffffff;
+      text-shadow: 0 4px 0 #074458, 0 8px 20px rgba(0, 0, 0, 0.55);
+      letter-spacing: 0.02em;
+    }
+
+    .game-title span {
+      color: var(--accent-gold);
+    }
+
+    .modal-desc {
+      font-size: 15px;
+      line-height: 1.48;
+      color: #d7f3fa;
+      margin: 0 0 18px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .control-chip {
+      background: rgba(3, 22, 33, 0.72);
+      border: 1px solid rgba(114, 236, 224, 0.25);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .control-chip strong {
+      display: block;
+      color: var(--accent-cyan);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .primary-btn {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 196px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border-radius: 16px;
+      border: 2px solid #fff3c4;
+      background: linear-gradient(180deg, #ffb703 0%, #fb8500 100%);
+      color: #122129;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      box-shadow: 0 6px 0 #a34d00, 0 12px 24px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.07);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #a34d00, 0 6px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      background: rgba(3, 22, 33, 0.75);
+      border: 1px solid rgba(114, 236, 224, 0.28);
+      border-radius: 12px;
+      padding: 9px 16px;
+      min-width: 112px;
+    }
+
+    .stat-box .hud-label { display: block; margin-bottom: 2px; }
+
+    /* Coarse pointer / phone tweaks */
+    @media (pointer: coarse) {
+      .key-tag { display: none; }
+    }
+
+    @media (max-width: 780px) {
+      .hud-plate { padding: 5px 9px; border-radius: 11px; }
+      .hud-value { font-size: 15px; }
+      .stealth-pill { min-width: 148px; padding: 5px 10px; }
+      .stealth-header { font-size: 13px; }
+      .swatch-btn { min-width: 46px; min-height: 46px; padding: 4px; }
+      .swatch-name { font-size: 10px; }
+      .auto-camo-btn { min-width: 58px; min-height: 46px; font-size: 12px; padding: 4px 7px; }
+      .ability-btn { min-width: 66px; min-height: 48px; font-size: 13px; padding: 5px 8px; }
+      .modal-card { padding: 18px 18px 16px; }
+      .controls-grid { grid-template-columns: 1fr; gap: 6px; margin-bottom: 14px; }
+    }
+
+    @media (max-height: 540px) {
+      .modal-backdrop { padding: 8px; }
+      .modal-card {
+        width: min(620px, 96vw);
+        max-height: calc(100dvh - 16px);
+        overflow-y: auto;
+        padding: 12px 18px 12px;
+        border-radius: 18px;
+      }
+      .title-badge { font-size: 10px; padding: 2px 10px; margin-bottom: 5px; }
+      .game-title { font-size: clamp(22px, 4vw, 30px); margin-bottom: 5px; }
+      .modal-desc { font-size: 12px; line-height: 1.3; margin-bottom: 10px; }
+      .controls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+      .control-chip { padding: 5px 8px; font-size: 11px; line-height: 1.22; }
+      .control-chip strong { font-size: 10px; margin-bottom: 1px; }
+      .stats-row { gap: 8px; margin-bottom: 10px; }
+      .stat-box { padding: 5px 12px; min-width: 90px; }
+      .primary-btn { min-height: 44px; min-width: 164px; padding: 8px 22px; font-size: 18px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-overlay">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hud-top hidden">
+      <div class="hud-group">
+        <div class="hud-plate" aria-label="Health">
+          <div id="hearts-row" class="hearts-row"></div>
+        </div>
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Stage</div>
+            <div id="hud-stage" class="hud-value cyan">REEF 1/3</div>
+          </div>
+        </div>
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Pearls</div>
+            <div id="hud-pearls" class="hud-value gold">0 / 3</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-plate stealth-pill">
+        <div class="stealth-header">
+          <span id="stealth-dot" class="stealth-dot"></span>
+          <span id="stealth-text">HIDDEN • SAND</span>
+        </div>
+        <div class="stealth-bar-track">
+          <div id="stealth-bar-fill" class="stealth-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Score</div>
+            <div id="hud-score" class="hud-value">0</div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound">SFX</button>
+        <button id="btn-restart-hud" class="icon-btn" type="button" aria-label="Restart Reef">↻</button>
+      </div>
+    </div>
+
+    <!-- Bottom Action Dock -->
+    <div id="hud-bottom" class="hud-bottom hidden">
+      <div class="camo-dock" role="group" aria-label="Chromatophore Camouflage">
+        <button class="swatch-btn active" data-camo="sand" type="button">
+          <span class="key-tag">1</span>
+          <span class="chip"></span>
+          <span class="swatch-name">Sand</span>
+        </button>
+        <button class="swatch-btn" data-camo="brain" type="button">
+          <span class="key-tag">2</span>
+          <span class="chip"></span>
+          <span class="swatch-name">Brain</span>
+        </button>
+        <button class="swatch-btn" data-camo="staghorn" type="button">
+          <span class="key-tag">3</span>
+          <span class="chip"></span>
+          <span class="swatch-name">Stag</span>
+        </button>
+        <button class="swatch-btn" data-camo="kelp" type="button">
+          <span class="key-tag">4</span>
+          <span class="chip"></span>
+          <span class="swatch-name">Kelp</span>
+        </button>
+        <button id="btn-auto-camo" class="auto-camo-btn" type="button">
+          <span class="key-tag">SPC</span>
+          <span>SHIFT</span>
+        </button>
+      </div>
+
+      <div class="ability-dock">
+        <button id="btn-dash" class="ability-btn ready-dash" type="button">
+          <span class="key-tag">SHIFT</span>
+          <span>JET DASH</span>
+          <span id="dash-sub" class="ability-sub">READY</span>
+          <span id="dash-bar" class="cooldown-bar"></span>
+        </button>
+        <button id="btn-ink" class="ability-btn ready-ink" type="button">
+          <span class="key-tag">E</span>
+          <span>INK STRIKE</span>
+          <span id="ink-sub" class="ability-sub">READY</span>
+          <span id="ink-bar" class="cooldown-bar"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-banner"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="title-badge">9 Brains • Chromatophore Stealth</div>
+      <h1 class="game-title">EIGHT-ARM <span>REEF SHIFT</span></h1>
+      <p class="modal-desc">
+        Juggle 8 semi-autonomous arms to unscrew jars and pick sunken locks while snapping your skin chromatophores to match coral textures and evade hunting moray eels.
+      </p>
+      <div id="controls-grid" class="controls-grid">
+        <div class="control-chip">
+          <strong>MOVE &amp; 8 ARMS</strong>
+          <span id="ctrl-move">WASD / Arrows or Drag to swim; arms auto-reach locks, jars &amp; anchor rocks</span>
+        </div>
+        <div class="control-chip">
+          <strong>CHROMATOPHORE SHIFT</strong>
+          <span id="ctrl-camo">SPACE to auto-match terrain, or 1–4 / tap swatches to blend in</span>
+        </div>
+        <div class="control-chip">
+          <strong>JET DASH &amp; INK STRIKE</strong>
+          <span id="ctrl-abil">SHIFT for Jet Dash burst; E or Right-Click to blind eels with Ink</span>
+        </div>
+        <div class="control-chip">
+          <strong>REEF HAZARDS</strong>
+          <span>Hold still on matching coral to hide from eels; avoid spiny scorpionfish!</span>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button">PLAY</button>
+    </div>
+  </div>
+
+  <!-- Result Modal (Stage Clear / Game Over / Victory) -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="result-badge" class="title-badge">REEF CLEARED</div>
+      <h2 id="result-title" class="game-title">SANCTUARY <span>REACHED</span></h2>
+      <p id="result-desc" class="modal-desc"></p>
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="hud-label">Score</span>
+          <span id="res-score" class="hud-value gold">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Pearls</span>
+          <span id="res-pearls" class="hud-value cyan">0 / 3</span>
+        </div>
+        <div class="stat-box">
+          <span class="hud-label">Stage</span>
+          <span id="res-stage" class="hud-value">1 / 3</span>
+        </div>
+      </div>
+      <button id="btn-result-action" class="primary-btn" type="button">NEXT REEF</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

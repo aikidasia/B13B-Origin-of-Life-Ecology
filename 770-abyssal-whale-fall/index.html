@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Abyssal Whale Fall — 50-Year Ecological Succession</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #050a18;
+      --panel-bg: rgba(8, 17, 36, 0.82);
+      --panel-border: rgba(86, 212, 224, 0.28);
+      --panel-border-strong: rgba(86, 212, 224, 0.62);
+      --text-primary: #eaf6ff;
+      --text-secondary: #9bc3da;
+      --cyan: #58e1eb;
+      --emerald: #48e5a7;
+      --amber: #f7b955;
+      --coral: #f27979;
+      --lavender: #b497ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Row */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 28px rgba(0, 5, 16, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      pointer-events: auto;
+    }
+
+    /* Timeline Panel */
+    #timeline-panel {
+      flex: 1 1 420px;
+      max-width: 680px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .year-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .year-value {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.3px;
+    }
+
+    .stage-name-pill {
+      font-size: 13px;
+      color: var(--text-primary);
+      background: rgba(88, 225, 235, 0.14);
+      border: 1px solid rgba(88, 225, 235, 0.35);
+      border-radius: 999px;
+      padding: 2px 10px;
+      white-space: nowrap;
+    }
+
+    .time-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ctrl-btn {
+      min-width: 34px;
+      min-height: 32px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(155, 195, 218, 0.3);
+      background: rgba(15, 31, 61, 0.78);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(29, 57, 102, 0.9);
+      border-color: var(--cyan);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(88, 225, 235, 0.24);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(88, 225, 235, 0.28);
+    }
+
+    /* 50-Year Timeline Bar */
+    .timeline-track-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .timeline-bar {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(14, 28, 56, 0.95);
+      border: 1px solid rgba(130, 180, 215, 0.25);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .tl-seg {
+      height: 100%;
+      position: relative;
+      border-right: 1px solid rgba(5, 10, 24, 0.8);
+      opacity: 0.38;
+      transition: opacity 0.3s;
+    }
+    .tl-seg:last-child { border-right: none; }
+    .tl-seg.active, .tl-seg.done { opacity: 0.95; }
+    .tl-seg-1 { width: 12%; background: linear-gradient(90deg, #4b8fe2, #58e1eb); }
+    .tl-seg-2 { width: 22%; background: linear-gradient(90deg, #f27979, #f7b955); }
+    .tl-seg-3 { width: 36%; background: linear-gradient(90deg, #27c593, #48e5a7); }
+    .tl-seg-4 { width: 30%; background: linear-gradient(90deg, #8b7bf7, #b497ff); }
+
+    #timeline-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 0 10px rgba(88, 225, 235, 0.65);
+      pointer-events: none;
+    }
+
+    #timeline-playhead {
+      position: absolute;
+      top: -3px;
+      left: 0%;
+      width: 4px;
+      height: 16px;
+      margin-left: -2px;
+      border-radius: 3px;
+      background: #ffffff;
+      box-shadow: 0 0 10px var(--cyan), 0 0 4px #fff;
+      pointer-events: none;
+    }
+
+    .timeline-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      letter-spacing: 0.2px;
+    }
+
+    .timeline-labels span.current {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    /* Telemetry Panel */
+    #telemetry-panel {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .carbon-block {
+      display: flex;
+      flex-direction: column;
+      padding-right: 12px;
+      border-right: 1px solid rgba(155, 195, 218, 0.22);
+    }
+
+    .metric-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--text-secondary);
+    }
+
+    .carbon-value {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--emerald);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      text-shadow: 0 0 12px rgba(72, 229, 167, 0.35);
+    }
+
+    .nutrients-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nut-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 58px;
+      padding: 4px 8px;
+      border-radius: 10px;
+      background: rgba(13, 27, 54, 0.72);
+      border: 1px solid rgba(155, 195, 218, 0.2);
+    }
+
+    .nut-pill .nut-num {
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .nut-pill .nut-lbl {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .nut-flesh .nut-num { color: #f28a8a; }
+    .nut-lipids .nut-num { color: var(--amber); }
+    .nut-sulfides .nut-num { color: var(--emerald); }
+    .nut-health .nut-num { color: var(--cyan); }
+
+    /* Stage Banner / Toast */
+    #stage-banner {
+      position: fixed;
+      top: 94px;
+      left: 50%;
+      width: min(500px, calc(100vw - 32px));
+      padding: 9px 18px;
+      text-align: center;
+      opacity: 0;
+      transform: translate(-50%, -8px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    #stage-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #stage-banner-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      color: var(--cyan);
+      margin-bottom: 2px;
+    }
+
+    #stage-banner-desc {
+      font-size: 13px;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    /* Bottom Action Bar */
+    #bottom-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #action-hint {
+      font-size: 13px;
+      color: #d6eefc;
+      background: rgba(6, 14, 30, 0.72);
+      border: 1px solid rgba(88, 225, 235, 0.22);
+      border-radius: 999px;
+      padding: 4px 14px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      pointer-events: none;
+    }
+
+    #action-bar {
+      padding: 8px 10px;
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100%;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      min-width: 148px;
+      max-width: 196px;
+      min-height: 58px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      border: 1px solid rgba(155, 195, 218, 0.28);
+      background: rgba(12, 26, 52, 0.85);
+      color: var(--text-primary);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      background: rgba(22, 46, 86, 0.92);
+      border-color: var(--cyan);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .tool-btn.selected {
+      background: rgba(24, 62, 92, 0.94);
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(88, 225, 235, 0.35), inset 0 0 0 1px rgba(88, 225, 235, 0.45);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tool-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .tool-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(6, 14, 30, 0.72);
+      color: var(--amber);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tool-cost.free {
+      color: var(--emerald);
+    }
+
+    .tool-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.25;
+      margin-top: 3px;
+    }
+
+    /* Fullscreen Overlays (Title & Year 50 Summary) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(8, 22, 48, 0.42) 0%, rgba(3, 8, 20, 0.82) 100%);
+      pointer-events: auto;
+    }
+
+    .overlay-card {
+      width: min(580px, 100%);
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 28px 30px;
+      border-radius: 20px;
+      background: rgba(7, 16, 36, 0.88);
+      border: 1px solid rgba(88, 225, 235, 0.42);
+      box-shadow: 0 24px 64px rgba(0, 4, 16, 0.75), 0 0 40px rgba(88, 225, 235, 0.12);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      text-align: center;
+    }
+
+    .title-eyebrow {
+      font-size: 12px;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.08;
+      margin: 0 0 10px 0;
+      color: #f3fbff;
+      text-shadow: 0 0 24px rgba(88, 225, 235, 0.38);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #c2dff0;
+      margin: 0 auto 20px auto;
+      max-width: 470px;
+    }
+
+    .stage-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .stage-preview-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(14, 30, 60, 0.72);
+      border: 1px solid rgba(155, 195, 218, 0.2);
+    }
+
+    .stage-preview-item strong {
+      display: block;
+      font-size: 13px;
+      color: var(--cyan);
+      margin-bottom: 2px;
+    }
+
+    .stage-preview-item span {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 210px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(120, 240, 245, 0.75);
+      background: linear-gradient(135deg, #1b7f98 0%, #26b8a2 100%);
+      color: #03131c;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(38, 184, 162, 0.42);
+      transition: transform 0.14s, box-shadow 0.14s, filter 0.14s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 8px 30px rgba(88, 225, 235, 0.58);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    /* Summary Modal */
+    .summary-hero {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      margin: 14px 0 18px 0;
+      flex-wrap: wrap;
+    }
+
+    .grade-badge {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 38px;
+      font-weight: 700;
+      color: #041620;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan));
+      box-shadow: 0 0 28px rgba(72, 229, 167, 0.55);
+    }
+
+    .summary-stats {
+      text-align: left;
+    }
+
+    .summary-carbon {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 30px;
+      color: var(--emerald);
+      line-height: 1.1;
+    }
+
+    .summary-substat {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .summary-stages {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .summary-stage-card {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(14, 30, 60, 0.78);
+      border: 1px solid rgba(155, 195, 218, 0.24);
+    }
+
+    .summary-stage-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .summary-stage-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .rating-chip {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+
+    .rating-thriving { background: rgba(72, 229, 167, 0.22); color: var(--emerald); border: 1px solid rgba(72, 229, 167, 0.5); }
+    .rating-balanced { background: rgba(88, 225, 235, 0.2); color: var(--cyan); border: 1px solid rgba(88, 225, 235, 0.45); }
+    .rating-sparse { background: rgba(247, 185, 85, 0.2); color: var(--amber); border: 1px solid rgba(247, 185, 85, 0.45); }
+
+    .summary-stage-detail {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.3;
+    }
+
+    /* Compact Landscape Phone & Editor Pane adjustments */
+    @media (max-width: 900px), (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      #top-hud {
+        flex-wrap: nowrap;
+        gap: 8px;
+      }
+      #timeline-panel {
+        flex: 1 1 auto;
+        padding: 6px 10px;
+        gap: 4px;
+      }
+      .timeline-header {
+        flex-wrap: nowrap;
+      }
+      .year-value { font-size: 15px; }
+      .stage-name-pill { font-size: 11px; padding: 1px 7px; }
+      .ctrl-btn { min-width: 28px; min-height: 26px; padding: 2px 6px; font-size: 11.5px; }
+      .timeline-labels { font-size: 9.5px; }
+      #telemetry-panel {
+        flex: 0 0 auto;
+        padding: 5px 9px;
+        gap: 7px;
+        flex-wrap: nowrap;
+      }
+      .carbon-block { padding-right: 8px; }
+      .metric-label { font-size: 9.5px; }
+      .carbon-value { font-size: 16px; }
+      .nut-pill { min-width: 42px; padding: 2px 5px; }
+      .nut-pill .nut-num { font-size: 12.5px; }
+      .nut-pill .nut-lbl { font-size: 9px; }
+      #stage-banner {
+        top: 76px;
+        padding: 6px 14px;
+        width: min(440px, calc(100vw - 24px));
+      }
+      #stage-banner-title { font-size: 15px; }
+      #stage-banner-desc { font-size: 11.5px; }
+      .tool-btn { min-width: 126px; min-height: 44px; padding: 5px 9px; }
+      .tool-title { font-size: 12.5px; }
+      .tool-desc { font-size: 10.5px; }
+      #action-hint { font-size: 11px; padding: 2px 10px; }
+
+      .overlay-backdrop { padding: 10px 14px; }
+      .overlay-card {
+        width: min(700px, 100%);
+        padding: 12px 18px;
+        border-radius: 16px;
+      }
+      .title-eyebrow { font-size: 10.5px; margin-bottom: 2px; }
+      .title-heading { font-size: 26px; margin-bottom: 5px; }
+      .title-sub { font-size: 12.5px; line-height: 1.35; margin-bottom: 10px; max-width: 580px; }
+      .stage-preview-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .stage-preview-item { padding: 6px 8px; border-radius: 9px; }
+      .stage-preview-item strong { font-size: 11px; margin-bottom: 2px; }
+      .stage-preview-item span { font-size: 10.5px; line-height: 1.2; display: block; }
+      .primary-cta { min-width: 180px; min-height: 44px; padding: 8px 22px; font-size: 17px; }
+      .summary-hero { margin: 8px 0 10px 0; gap: 14px; }
+      .grade-badge { width: 54px; height: 54px; font-size: 28px; }
+      .summary-carbon { font-size: 22px; }
+      .summary-stages { gap: 6px; margin-bottom: 12px; }
+      .summary-stage-card { padding: 6px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hud-hidden">
+      <div id="timeline-panel" class="glass-panel">
+        <div class="timeline-header">
+          <div class="year-readout">
+            <span id="year-text" class="year-value">Year 0.0 / 50</span>
+            <span id="stage-pill" class="stage-name-pill">I. Mobile Scavengers</span>
+          </div>
+          <div class="time-controls">
+            <button id="btn-pause" class="ctrl-btn" title="Pause / Resume">⏸</button>
+            <button id="btn-1x" class="ctrl-btn active" data-speed="1">1×</button>
+            <button id="btn-2x" class="ctrl-btn" data-speed="2">2×</button>
+            <button id="btn-4x" class="ctrl-btn" data-speed="4">4×</button>
+            <button id="btn-mute" class="ctrl-btn" title="Mute / Unmute Audio">🔊</button>
+          </div>
+        </div>
+        <div class="timeline-track-wrap">
+          <div class="timeline-bar">
+            <div class="tl-seg tl-seg-1 active" id="seg-1"></div>
+            <div class="tl-seg tl-seg-2" id="seg-2"></div>
+            <div class="tl-seg tl-seg-3" id="seg-3"></div>
+            <div class="tl-seg tl-seg-4" id="seg-4"></div>
+            <div id="timeline-fill"></div>
+          </div>
+          <div id="timeline-playhead"></div>
+          <div class="timeline-labels">
+            <span id="lbl-1" class="current">0–2y Scavengers</span>
+            <span id="lbl-2">2–10y Osedax</span>
+            <span id="lbl-3">10–30y Sulfophilic</span>
+            <span id="lbl-4">30–50y Reef</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="telemetry-panel" class="glass-panel">
+        <div class="carbon-block">
+          <span class="metric-label">Carbon Sequestered</span>
+          <span id="carbon-text" class="carbon-value">0.0 t</span>
+        </div>
+        <div class="nutrients-row">
+          <div class="nut-pill nut-flesh">
+            <span id="val-flesh" class="nut-num">100</span>
+            <span class="nut-lbl">Flesh</span>
+          </div>
+          <div class="nut-pill nut-lipids">
+            <span id="val-lipids" class="nut-num">30</span>
+            <span class="nut-lbl">Lipids</span>
+          </div>
+          <div class="nut-pill nut-sulfides">
+            <span id="val-sulfides" class="nut-num">10</span>
+            <span class="nut-lbl">Sulfides</span>
+          </div>
+          <div class="nut-pill nut-health">
+            <span id="val-health" class="nut-num">100%</span>
+            <span class="nut-lbl">Health</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Transition Banner -->
+    <div id="stage-banner" class="glass-panel">
+      <div id="stage-banner-title">Stage I: Mobile Scavengers</div>
+      <div id="stage-banner-desc">Deploy hagfish to process soft tissue and deter patrolling sleeper sharks.</div>
+    </div>
+
+    <!-- Bottom Ecologist Action Bar -->
+    <div id="bottom-hud" class="hud-hidden">
+      <div id="action-hint">Click seafloor or carcass to deploy • Drag or A/D to pan</div>
+      <div id="action-bar" class="glass-panel"></div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="overlay-card">
+      <div class="title-eyebrow">50-Year Deep-Sea Succession</div>
+      <h1 class="title-heading">Abyssal Whale Fall</h1>
+      <p class="title-sub">
+        A 40-ton baleen whale settles onto the dark abyssal plain. Guide four successive ecosystems across half a century to lock organic carbon safely into the seafloor.
+      </p>
+      <div class="stage-preview-grid">
+        <div class="stage-preview-item">
+          <strong>I. Mobile Scavengers (0–2y)</strong>
+          <span>Deploy hagfish and deter sleeper sharks to process flesh cleanly.</span>
+        </div>
+        <div class="stage-preview-item">
+          <strong>II. Enrichment Opportunists (2–10y)</strong>
+          <span>Seed <em>Osedax</em> worms and trigger Blooms to unlock bone lipids.</span>
+        </div>
+        <div class="stage-preview-item">
+          <strong>III. Sulfophilic Mats (10–30y)</strong>
+          <span>Expand glowing microbial mats to fuel chemosynthetic tubeworms.</span>
+        </div>
+        <div class="stage-preview-item">
+          <strong>IV. Bare-Bone Reef (30–50y)</strong>
+          <span>Cultivate cold-water corals, sponges, and crinoids on the skeleton.</span>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" disabled>Loading Abyss...</button>
+    </div>
+  </div>
+
+  <!-- Year 50 Summary Modal -->
+  <div id="summary-overlay" class="overlay-backdrop hud-hidden">
+    <div class="overlay-card">
+      <div class="title-eyebrow">Year 50 Ecological Report</div>
+      <h2 class="title-heading" style="font-size: 34px; margin-bottom: 6px;">Abyssal Oasis Complete</h2>
+      <div class="summary-hero">
+        <div id="summary-grade" class="grade-badge">A</div>
+        <div class="summary-stats">
+          <div id="summary-carbon" class="summary-carbon">32.4 tons CO₂e</div>
+          <div id="summary-substat" class="summary-substat">Ecosystem Health: 92% • 18 Organisms Established</div>
+        </div>
+      </div>
+      <div id="summary-stages" class="summary-stages"></div>
+      <button id="btn-restart" class="primary-cta">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

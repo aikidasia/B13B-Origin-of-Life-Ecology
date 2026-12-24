@@ -1,0 +1,78 @@
+{
+  "anims": [
+    {
+      "key": "viperfish_lunge",
+      "type": "frame",
+      "frameRate": 24,
+      "repeat": 0,
+      "frames": [
+        {
+          "key": "viperfish_lunge__f000",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f001",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f002",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f003",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f004",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f005",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f006",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f007",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f008",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f009",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f010",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f011",
+          "frame": "__BASE"
+        },
+        {
+          "key": "viperfish_lunge__f012",
+          "frame": "__BASE"
+        }
+      ]
+    }
+  ],
+  "textureSize": [
+    256,
+    128
+  ],
+  "contentBox": [
+    58,
+    41,
+    198,
+    124
+  ],
+  "origin": [
+    0.5,
+    0.9688
+  ]
+}
