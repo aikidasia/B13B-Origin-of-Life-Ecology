@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Living Soil Engine</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: rgba(251, 245, 232, 0.93);
+      --parchment-strong: rgba(253, 248, 238, 0.97);
+      --wood-dark: #2c1e14;
+      --wood-mid: #4e3624;
+      --wood-border: rgba(112, 78, 46, 0.55);
+      --emerald: #2d8a5b;
+      --emerald-bright: #34d399;
+      --cyan-co2: #38bdf8;
+      --amber: #d97706;
+      --amber-light: #fbbf24;
+      --danger: #dc2626;
+      --shadow-soft: 0 6px 20px rgba(34, 21, 12, 0.24);
+      --shadow-sm: 0 3px 10px rgba(34, 21, 12, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2c1e14;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--wood-dark);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      transition: opacity 0.25s ease;
+    }
+
+    .stats-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      margin-left: 44px; /* Keep clear of host Play menu on phones/embeds */
+    }
+
+    .stat-pill {
+      background: var(--parchment);
+      border: 1.5px solid var(--wood-border);
+      border-radius: 12px;
+      padding: 5px 10px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 40px;
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-pill.health-pill {
+      min-width: 158px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 3px;
+      padding: 5px 11px;
+    }
+
+    .health-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--wood-mid);
+      line-height: 1.1;
+    }
+
+    .stat-value {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--wood-dark);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .stat-sub {
+      font-size: 10px;
+      color: #1f6f50;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .stat-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .stat-icon {
+      font-size: 17px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .health-bar-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(78, 54, 36, 0.18);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .health-bar-fill {
+      height: 100%;
+      width: 12%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #d97706 0%, #65a30d 55%, #10b981 100%);
+      transition: width 0.25s ease;
+    }
+
+    .stat-pill.energy-pill {
+      background: linear-gradient(135deg, rgba(254, 249, 224, 0.96), rgba(253, 236, 186, 0.94));
+      border-color: rgba(180, 118, 22, 0.65);
+    }
+
+    .stat-pill.danger-pulse {
+      border-color: #dc2626;
+      background: rgba(254, 226, 226, 0.95);
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      border: 1.5px solid var(--wood-border);
+      background: var(--parchment);
+      color: var(--wood-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--parchment-strong);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Middle Banners (Event Alert & Science Toast) */
+    #mid-banners {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    #event-banner {
+      background: rgba(44, 30, 20, 0.9);
+      color: #fef3c7;
+      border: 1.5px solid rgba(251, 191, 36, 0.7);
+      border-radius: 14px;
+      padding: 7px 14px;
+      max-width: min(520px, 92vw);
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: center;
+    }
+
+    #event-banner.event-monsoon {
+      border-color: #60a5fa;
+      background: rgba(23, 37, 56, 0.92);
+    }
+
+    #event-banner.event-blight {
+      border-color: #c084fc;
+      background: rgba(46, 22, 56, 0.92);
+    }
+
+    #event-banner.event-drought {
+      border-color: #fb923c;
+      background: rgba(64, 32, 16, 0.92);
+    }
+
+    .event-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .event-hint {
+      font-size: 12px;
+      color: rgba(254, 243, 199, 0.92);
+      line-height: 1.25;
+    }
+
+    .event-timer-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .event-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: #fbbf24;
+      transition: width 0.15s linear;
+    }
+
+    #science-toast {
+      background: rgba(251, 245, 232, 0.94);
+      border: 1.5px solid rgba(45, 138, 91, 0.65);
+      border-radius: 12px;
+      padding: 6px 14px;
+      max-width: min(540px, 90vw);
+      box-shadow: var(--shadow-sm);
+      font-size: 13px;
+      color: var(--wood-dark);
+      text-align: center;
+      line-height: 1.3;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #science-toast strong {
+      color: #166534;
+    }
+
+    /* Bottom Action Toolbar */
+    #bottom-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    #tool-tooltip {
+      background: rgba(44, 30, 20, 0.88);
+      color: #fef3c7;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 99px;
+      max-width: min(580px, 94vw);
+      text-align: center;
+      line-height: 1.25;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+
+    #action-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: nowrap;
+      max-width: 100%;
+    }
+
+    .tool-btn {
+      position: relative;
+      background: var(--parchment);
+      border: 2px solid var(--wood-border);
+      border-radius: 14px;
+      padding: 7px 12px;
+      min-width: 112px;
+      min-height: 56px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: var(--shadow-sm);
+      color: var(--wood-dark);
+      font-family: 'VarelaRound', sans-serif;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: var(--parchment-strong);
+      border-color: var(--emerald);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.cannot-afford {
+      opacity: 0.62;
+    }
+
+    .tool-btn.recommended {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45), var(--shadow-sm);
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tool-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--wood-mid);
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      color: #b45309;
+      font-weight: 700;
+    }
+
+    .tool-lvl {
+      background: rgba(45, 138, 91, 0.16);
+      color: #166534;
+      padding: 1px 5px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .tool-key {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 10px;
+      color: rgba(78, 54, 36, 0.58);
+      font-weight: 700;
+    }
+
+    /* Fullscreen Overlays (Title / Victory / GameOver / Guide) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+      z-index: 20;
+    }
+
+    #title-overlay {
+      background: radial-gradient(circle at 50% 42%, rgba(44, 30, 20, 0.22), rgba(28, 18, 11, 0.56));
+    }
+
+    #victory-modal, #gameover-modal, #guide-modal {
+      background: rgba(24, 16, 10, 0.62);
+      backdrop-filter: blur(3px);
+    }
+
+    .parchment-card {
+      background: linear-gradient(180deg, #fdf8ec 0%, #f5ead4 100%);
+      border: 2.5px solid #7c5634;
+      border-radius: 22px;
+      padding: 24px 28px;
+      max-width: min(500px, 92vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 46px rgba(20, 12, 6, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      text-align: center;
+      color: var(--wood-dark);
+    }
+
+    .game-badge {
+      display: inline-block;
+      background: rgba(45, 138, 91, 0.14);
+      border: 1px solid rgba(45, 138, 91, 0.4);
+      color: #166534;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(32px, 5vw, 46px);
+      line-height: 1.08;
+      margin: 0 0 10px 0;
+      color: #2c1e14;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .card-lead {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #4e3624;
+      margin: 0 0 16px 0;
+    }
+
+    .science-callout {
+      background: rgba(45, 138, 91, 0.1);
+      border-left: 3.5px solid #2d8a5b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #2c1e14;
+      margin-bottom: 18px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #349d68 0%, #24784d 100%);
+      color: #fffdf7;
+      border: 2px solid #1a5c3a;
+      border-radius: 14px;
+      padding: 12px 26px;
+      min-height: 48px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(26, 92, 58, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 252, 245, 0.9);
+      color: var(--wood-dark);
+      border: 2px solid var(--wood-border);
+      border-radius: 14px;
+      padding: 10px 20px;
+      min-height: 46px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #ffffff;
+    }
+
+    .best-record {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #6b4c32;
+    }
+
+    .stats-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px 0;
+    }
+
+    .summary-box {
+      background: rgba(78, 54, 36, 0.08);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .summary-box .k {
+      font-size: 11px;
+      color: var(--wood-mid);
+      text-transform: uppercase;
+    }
+
+    .summary-box .v {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .guide-list {
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #3d2a1c;
+      margin: 0 0 16px 0;
+      padding-left: 18px;
+    }
+
+    .guide-list li {
+      margin-bottom: 7px;
+    }
+
+    /* Compact / Mobile Landscape & Narrow Editor Pane */
+    @media (max-width: 900px) {
+      .stats-strip {
+        margin-left: 44px;
+        gap: 4px;
+      }
+      .stat-pill {
+        padding: 4px 8px;
+        min-height: 36px;
+        gap: 5px;
+      }
+      .stat-pill.health-pill {
+        min-width: 134px;
+      }
+      .stat-label {
+        font-size: 10px;
+      }
+      .stat-value {
+        font-size: 13px;
+      }
+      .tool-btn {
+        min-width: 84px;
+        min-height: 48px;
+        padding: 5px 8px;
+      }
+      .tool-top {
+        font-size: 12px;
+      }
+      .tool-key {
+        display: none;
+      }
+      #tool-tooltip {
+        font-size: 11px;
+        padding: 3px 10px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      #hud-root {
+        padding: 6px 10px;
+      }
+      .parchment-card {
+        padding: 14px 18px;
+      }
+      .game-title {
+        font-size: 28px;
+        margin-bottom: 6px;
+      }
+      .card-lead, .science-callout {
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .tool-btn {
+        min-height: 44px;
+        padding: 4px 8px;
+      }
+      #tool-tooltip {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-root">
+    <div id="top-stack" style="display:flex;flex-direction:column;gap:6px;width:100%;pointer-events:none;">
+    <!-- Top HUD -->
+    <div id="top-hud" class="hidden">
+      <div class="stats-strip">
+        <div class="stat-pill health-pill" id="pill-health">
+          <div class="health-header">
+            <span class="stat-label">Living Soil</span>
+            <span class="stat-value" id="val-health">12%</span>
+          </div>
+          <div class="health-bar-track">
+            <div class="health-bar-fill" id="bar-health"></div>
+          </div>
+        </div>
+
+        <div class="stat-pill" id="pill-wood">
+          <span class="stat-icon">🌳</span>
+          <div class="stat-col">
+            <span class="stat-label">Wood Mass</span>
+            <span class="stat-value" id="val-wood">14 kg</span>
+            <span class="stat-sub">95% Air + H₂O</span>
+          </div>
+        </div>
+
+        <div class="stat-pill" id="pill-carbon">
+          <span class="stat-icon">✨</span>
+          <div class="stat-col">
+            <span class="stat-label">Soil Carbon</span>
+            <span class="stat-value" id="val-carbon">0.6%</span>
+          </div>
+        </div>
+
+        <div class="stat-pill" id="pill-topsoil">
+          <span class="stat-icon">🪨</span>
+          <div class="stat-col">
+            <span class="stat-label">Topsoil</span>
+            <span class="stat-value" id="val-topsoil">10.0 cm</span>
+          </div>
+        </div>
+
+        <div class="stat-pill energy-pill" id="pill-energy">
+          <span class="stat-icon">☀️</span>
+          <div class="stat-col">
+            <span class="stat-label">Bio-Energy</span>
+            <span class="stat-value" id="val-energy">35</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <button class="icon-btn" id="btn-mute" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn" id="btn-guide" title="Ecology Guide (?)" aria-label="Ecology Guide">?</button>
+      </div>
+    </div>
+
+    <!-- Middle Dynamic Banners -->
+    <div id="mid-banners">
+      <div id="event-banner" class="hidden">
+        <div class="event-title-row">
+          <span id="event-icon">🌧️</span>
+          <span id="event-title">Monsoon Approaching</span>
+        </div>
+        <div class="event-hint" id="event-hint">Strong roots &amp; earthworms drain floodwaters safely.</div>
+        <div class="event-timer-track">
+          <div class="event-timer-fill" id="event-timer-fill"></div>
+        </div>
+      </div>
+
+      <div id="science-toast" class="hidden"></div>
+    </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div id="bottom-hud" class="hidden">
+      <div id="tool-tooltip">Tap sky CO₂ streams or soil directly, or invest Bio-Energy below to grow your living carbon engine.</div>
+      <div id="action-bar">
+        <button class="tool-btn" data-tool="canopy" id="tool-canopy">
+          <span class="tool-key">1</span>
+          <div class="tool-top"><span>🍃</span><span>Canopy</span></div>
+          <div class="tool-meta"><span class="tool-cost" id="cost-canopy">12☀️</span><span class="tool-lvl" id="lvl-canopy">Lv 1</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="roots" id="tool-roots">
+          <span class="tool-key">2</span>
+          <div class="tool-top"><span>🌱</span><span>Roots</span></div>
+          <div class="tool-meta"><span class="tool-cost" id="cost-roots">12☀️</span><span class="tool-lvl" id="lvl-roots">Lv 1</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="worms" id="tool-worms">
+          <span class="tool-key">3</span>
+          <div class="tool-top"><span>🪱</span><span>Worms</span></div>
+          <div class="tool-meta"><span class="tool-cost" id="cost-worms">15☀️</span><span class="tool-lvl" id="lvl-worms">1</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="microbes" id="tool-microbes">
+          <span class="tool-key">4</span>
+          <div class="tool-top"><span>🍄</span><span>Microbes</span></div>
+          <div class="tool-meta"><span class="tool-cost" id="cost-microbes">16☀️</span><span class="tool-lvl" id="lvl-microbes">Lv 1</span></div>
+        </button>
+
+        <button class="tool-btn" data-tool="mulch" id="tool-mulch">
+          <span class="tool-key">5</span>
+          <div class="tool-top"><span>💧</span><span>Mulch</span></div>
+          <div class="tool-meta"><span class="tool-cost" id="cost-mulch">10☀️</span><span class="tool-lvl" id="lvl-mulch">Lv 0</span></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="parchment-card">
+      <div class="game-badge">Woodland Ecology Simulation</div>
+      <h1 class="game-title">Living Soil Engine</h1>
+      <p class="card-lead">
+        Sculpt a towering woodland oak and transform compacted dust into dark, thriving living soil—without digging a single crater.
+      </p>
+      <div class="science-callout">
+        <strong>Real-World Science:</strong> 95% of a tree's wood is built from invisible atmospheric <strong>CO₂</strong> and <strong>water</strong>, not dirt. Living roots, earthworms, and microbes aerate and enrich the earth beneath it.
+      </div>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-start">Start Restoring</button>
+      </div>
+      <div class="best-record hidden" id="title-best-record"></div>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="overlay-backdrop hidden">
+    <div class="parchment-card">
+      <div class="game-badge">Ecosystem Restored!</div>
+      <h2 class="game-title" style="font-size: 34px;">Thriving Living Soil</h2>
+      <p class="card-lead">
+        Your woodland carbon engine has turned degraded dust into deep, spongy, carbon-rich living soil supporting a mature oak!
+      </p>
+      <div class="stats-summary-grid">
+        <div class="summary-box"><div class="k">Wood Mass</div><div class="v" id="win-wood">520 kg</div></div>
+        <div class="summary-box"><div class="k">Soil Carbon</div><div class="v" id="win-carbon">6.2%</div></div>
+        <div class="summary-box"><div class="k">Topsoil Depth</div><div class="v" id="win-topsoil">38 cm</div></div>
+        <div class="summary-box"><div class="k">Time</div><div class="v" id="win-time">2:45</div></div>
+      </div>
+      <div class="science-callout">
+        Notice the ground around the trunk never sank into a crater: atmospheric CO₂ and rain built the massive trunk, while root sugars, worms, and mycorrhizae built brand-new topsoil!
+      </div>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-sandbox">Keep Growing (Sandbox)</button>
+        <button class="btn-secondary" id="btn-win-restart">New Ecosystem</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-modal" class="overlay-backdrop hidden">
+    <div class="parchment-card">
+      <div class="game-badge" style="background: rgba(220,38,38,0.14); color: #991b1b; border-color: rgba(220,38,38,0.4);">Ecosystem Collapse</div>
+      <h2 class="game-title" style="font-size: 32px;" id="gameover-title">Topsoil Eroded</h2>
+      <p class="card-lead" id="gameover-reason">
+        Without enough root anchoring, mulch, and earthworm drainage, the fragile topsoil washed away.
+      </p>
+      <div class="stats-summary-grid">
+        <div class="summary-box"><div class="k">Peak Soil Health</div><div class="v" id="lose-health">42%</div></div>
+        <div class="summary-box"><div class="k">Wood Mass</div><div class="v" id="lose-wood">118 kg</div></div>
+      </div>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-retry">Restore Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ecology Guide Modal -->
+  <div id="guide-modal" class="overlay-backdrop hidden">
+    <div class="parchment-card">
+      <div class="game-badge">Architect's Field Guide</div>
+      <h2 class="game-title" style="font-size: 30px;">How Living Soil Works</h2>
+      <ul class="guide-list">
+        <li><strong>🍃 Canopy (CO₂ → Wood):</strong> Leaves capture glowing atmospheric CO₂ and combine it with water to build 95% of wood mass and Bio-Energy.</li>
+        <li><strong>🌱 Roots:</strong> Pull up deep water, anchor topsoil against monsoon erosion, and pump carbon sugars to feed underground microbes.</li>
+        <li><strong>🪱 Earthworms:</strong> Tunnel through compacted dust, aerating the soil like a sponge and turning fallen leaves into rich humus.</li>
+        <li><strong>🍄 Microbes &amp; Fungi:</strong> Convert root sugars into stable dark soil carbon and heal <em>Microbial Blight</em>.</li>
+        <li><strong>💧 Water &amp; Mulch:</strong> Protects soil from <em>Carbon Drought</em> evaporation and cushions heavy <em>Monsoon</em> rain.</li>
+      </ul>
+      <div class="cta-row">
+        <button class="btn-primary" id="btn-guide-close">Back to Woodland</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

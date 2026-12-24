@@ -1,0 +1,824 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sowing Civilization</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralBold';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --terracotta: #C85A32;
+      --terracotta-dark: #8E3A1E;
+      --ochre: #D99B43;
+      --wheat: #E6B84C;
+      --sand: #F5E6C8;
+      --sand-dark: #DEC597;
+      --clay-bg: rgba(42, 26, 18, 0.90);
+      --clay-card: rgba(56, 35, 24, 0.94);
+      --clay-border: rgba(230, 184, 76, 0.42);
+      --olive: #6E8B4E;
+      --teal: #3C7A89;
+      --danger: #D94B3D;
+      --text-light: #FDF5E6;
+      --text-muted: #D8C3A5;
+      --safe-top: max(10px, env(safe-area-inset-top));
+      --safe-bottom: max(10px, env(safe-area-inset-bottom));
+      --safe-left: max(10px, env(safe-area-inset-left));
+      --safe-right: max(10px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2A1A12;
+      font-family: 'VarelaRound', sans-serif;
+      color: var(--text-light);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Top Bar */
+    .hud-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .gauges-strip {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      background: var(--clay-bg);
+      border: 1.5px solid var(--clay-border);
+      border-radius: 14px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+    }
+
+    .gauge-pill {
+      display: flex;
+      flex-direction: column;
+      min-width: 96px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(255, 245, 225, 0.06);
+      border: 1px solid rgba(230, 184, 76, 0.18);
+      position: relative;
+    }
+
+    .gauge-pill.alert {
+      border-color: var(--danger);
+      background: rgba(217, 75, 61, 0.18);
+      animation: pulseAlert 1.2s infinite alternate;
+    }
+
+    @keyframes pulseAlert {
+      from { box-shadow: 0 0 0 rgba(217, 75, 61, 0); }
+      to { box-shadow: 0 0 10px rgba(217, 75, 61, 0.65); }
+    }
+
+    .gauge-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .gauge-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-light);
+    }
+
+    .gauge-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.45);
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.28s ease, background-color 0.28s ease;
+    }
+
+    /* Right Era & Time Cluster */
+    .era-cluster {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--clay-bg);
+      border: 1.5px solid var(--clay-border);
+      border-radius: 14px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(4px);
+    }
+
+    .era-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 138px;
+    }
+
+    .era-title {
+      font-family: 'SpectralBold', serif;
+      font-size: 14px;
+      color: var(--wheat);
+      line-height: 1.15;
+    }
+
+    .season-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .season-prog {
+      width: 48px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .season-prog-fill {
+      height: 100%;
+      background: var(--wheat);
+      width: 0%;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 1.5px solid var(--clay-border);
+      background: rgba(200, 90, 50, 0.24);
+      color: var(--text-light);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      min-width: 38px;
+      min-height: 38px;
+      padding: 0 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(200, 90, 50, 0.45);
+      border-color: var(--wheat);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.active {
+      background: var(--terracotta);
+      border-color: var(--wheat);
+      color: #FFFDF7;
+    }
+
+    /* Top Stack (Top Bar + Goal/Event Banners directly underneath) */
+    .hud-top-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      pointer-events: none;
+    }
+
+    /* Middle Event / Goal Banner (Anchored cleanly under top bar) */
+    .hud-middle {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .goal-pill {
+      background: rgba(42, 26, 18, 0.84);
+      border: 1px solid rgba(230, 184, 76, 0.35);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      color: var(--sand);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+
+    .goal-pill strong {
+      color: var(--wheat);
+    }
+
+    .event-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: rgba(66, 30, 20, 0.94);
+      border: 1.5px solid var(--wheat);
+      border-radius: 12px;
+      padding: 7px 14px;
+      font-size: 13px;
+      color: var(--text-light);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      max-width: 560px;
+      text-align: left;
+    }
+
+    .event-banner.visible {
+      display: flex;
+    }
+
+    .event-banner.flood {
+      border-color: #5EC2D6;
+      background: rgba(26, 58, 68, 0.94);
+    }
+
+    .event-banner.drought {
+      border-color: #F2A649;
+      background: rgba(88, 46, 18, 0.94);
+    }
+
+    .event-banner.dance {
+      border-color: #F2C94C;
+      background: rgba(82, 48, 20, 0.94);
+    }
+
+    .event-banner.danger {
+      border-color: #F26B5B;
+      background: rgba(94, 24, 22, 0.95);
+    }
+
+    /* Bottom Dock: Build Palette & Policies + Plot Inspector */
+    .hud-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .dock-panel {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--clay-bg);
+      border: 1.5px solid var(--clay-border);
+      border-radius: 14px;
+      padding: 6px 8px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .build-btn {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 84px;
+      min-height: 62px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(230, 184, 76, 0.26);
+      background: rgba(255, 245, 225, 0.06);
+      color: var(--text-light);
+      font-family: 'VarelaRound', sans-serif;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .build-btn:hover {
+      background: rgba(230, 184, 76, 0.16);
+      border-color: var(--wheat);
+    }
+
+    .build-btn.selected {
+      background: rgba(200, 90, 50, 0.42);
+      border-color: var(--wheat);
+      box-shadow: 0 0 0 2px rgba(230, 184, 76, 0.35);
+    }
+
+    .build-btn.disabled {
+      opacity: 0.48;
+    }
+
+    .build-btn img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .build-name {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .build-cost {
+      font-size: 10px;
+      color: var(--wheat);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    .policy-btn {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      min-width: 116px;
+      min-height: 62px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(230, 184, 76, 0.35);
+      background: rgba(200, 90, 50, 0.22);
+      color: var(--text-light);
+      font-family: 'VarelaRound', sans-serif;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .policy-btn:hover {
+      background: rgba(200, 90, 50, 0.38);
+      border-color: var(--wheat);
+    }
+
+    .policy-btn.active {
+      background: rgba(196, 62, 46, 0.62);
+      border-color: #FF8E72;
+    }
+
+    .policy-btn.dance-ready {
+      background: rgba(217, 155, 67, 0.30);
+      border-color: var(--wheat);
+    }
+
+    .policy-btn.disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .policy-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-light);
+    }
+
+    .policy-sub {
+      font-size: 10px;
+      color: var(--sand);
+      margin-top: 2px;
+      line-height: 1.2;
+    }
+
+    /* Plot Context Card */
+    .plot-card {
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--clay-card);
+      border: 1.5px solid var(--wheat);
+      border-radius: 14px;
+      padding: 8px 12px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5);
+    }
+
+    .plot-card.visible {
+      display: flex;
+    }
+
+    .plot-card-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 140px;
+    }
+
+    .plot-card-title {
+      font-family: 'SpectralBold', serif;
+      font-size: 15px;
+      color: var(--wheat);
+    }
+
+    .plot-card-desc {
+      font-size: 11px;
+      color: var(--sand);
+      line-height: 1.25;
+    }
+
+    .plot-card-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Title & End Overlays */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(38, 22, 14, 0.22) 0%, rgba(28, 16, 10, 0.56) 100%);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: min(520px, 94vw);
+      background: linear-gradient(180deg, rgba(64, 38, 25, 0.96) 0%, rgba(42, 25, 17, 0.97) 100%);
+      border: 2px solid var(--wheat);
+      border-radius: 20px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      position: relative;
+    }
+
+    .modal-kicker {
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--ochre);
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-family: 'SpectralBold', serif;
+      font-size: clamp(28px, 4.5vw, 42px);
+      color: var(--sand);
+      margin: 0 0 8px 0;
+      line-height: 1.08;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .modal-sub {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin: 0 0 16px 0;
+    }
+
+    .tradeoff-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .tradeoff-item {
+      background: rgba(255, 245, 225, 0.06);
+      border: 1px solid rgba(230, 184, 76, 0.22);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--sand);
+    }
+
+    .tradeoff-item strong {
+      color: var(--wheat);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .cta-btn {
+      appearance: none;
+      border: 2px solid var(--wheat);
+      background: linear-gradient(180deg, #D96B38 0%, #B34722 100%);
+      color: #FFFDF7;
+      font-family: 'SpectralBold', serif;
+      font-size: 20px;
+      padding: 12px 32px;
+      border-radius: 12px;
+      cursor: pointer;
+      min-height: 48px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.97);
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .cta-btn.secondary {
+      background: rgba(255, 245, 225, 0.12);
+      border-color: var(--clay-border);
+      font-size: 16px;
+      padding: 10px 22px;
+    }
+
+    /* Compact Phone Landscape Adjustments (<= 880px width or <= 440px height) */
+    @media (max-width: 900px), (max-height: 460px) {
+      #hud-layer {
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      }
+      .gauges-strip {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .gauge-pill {
+        min-width: 74px;
+        padding: 2px 5px;
+      }
+      .gauge-head { font-size: 10px; }
+      .gauge-val { font-size: 11px; }
+      .era-cluster {
+        padding: 4px 7px;
+        gap: 5px;
+      }
+      .era-info { min-width: 105px; }
+      .era-title { font-size: 12px; }
+      .season-row { font-size: 10px; }
+      .icon-btn {
+        min-width: 34px;
+        min-height: 34px;
+        font-size: 11px;
+        padding: 0 7px;
+      }
+      .build-btn {
+        min-width: 68px;
+        min-height: 50px;
+        padding: 3px 5px;
+      }
+      .build-btn img { width: 22px; height: 22px; }
+      .build-name { font-size: 10px; }
+      .policy-btn {
+        min-width: 96px;
+        min-height: 50px;
+        padding: 4px 8px;
+      }
+      .policy-title { font-size: 11px; }
+      .policy-sub { font-size: 9px; }
+      .goal-pill { font-size: 11px; padding: 3px 10px; }
+      .modal-card { padding: 16px 18px; }
+      .tradeoff-grid { gap: 6px; margin-bottom: 12px; }
+      .tradeoff-item { padding: 6px 8px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top-stack">
+      <div class="hud-top">
+        <div class="gauges-strip" id="gauges-strip">
+          <div class="gauge-pill" id="gauge-grain" title="Calorie Surplus &amp; Stored Grain">
+            <div class="gauge-head"><span>Grain</span><span class="gauge-val" id="val-grain">45/120</span></div>
+            <div class="gauge-bar"><div class="gauge-fill" id="bar-grain" style="width:38%;background:#E6B84C;"></div></div>
+          </div>
+          <div class="gauge-pill" id="gauge-pop" title="Population &amp; Available Labor">
+            <div class="gauge-head"><span>Pop</span><span class="gauge-val" id="val-pop">12</span></div>
+            <div class="gauge-bar"><div class="gauge-fill" id="bar-pop" style="width:18%;background:#D99B43;"></div></div>
+          </div>
+          <div class="gauge-pill" id="gauge-health" title="Sanitation &amp; Village Health">
+            <div class="gauge-head"><span>Health</span><span class="gauge-val" id="val-health">82%</span></div>
+            <div class="gauge-bar"><div class="gauge-fill" id="bar-health" style="width:82%;background:#6E8B4E;"></div></div>
+          </div>
+          <div class="gauge-pill" id="gauge-diversity" title="Nutritional Diversity">
+            <div class="gauge-head"><span>Diet</span><span class="gauge-val" id="val-diversity">72%</span></div>
+            <div class="gauge-bar"><div class="gauge-fill" id="bar-diversity" style="width:72%;background:#5EA37A;"></div></div>
+          </div>
+          <div class="gauge-pill" id="gauge-morale" title="Morale &amp; Secret Unrest">
+            <div class="gauge-head"><span>Morale</span><span class="gauge-val" id="val-morale">76%</span></div>
+            <div class="gauge-bar"><div class="gauge-fill" id="bar-morale" style="width:76%;background:#E08A4B;"></div></div>
+          </div>
+          <div class="gauge-pill" id="gauge-unrest" title="Secret Unrest (100% triggers Rebellion)">
+            <div class="gauge-head"><span>Unrest</span><span class="gauge-val" id="val-unrest">8%</span></div>
+            <div class="gauge-bar"><div class="gauge-fill" id="bar-unrest" style="width:8%;background:#D94B3D;"></div></div>
+          </div>
+        </div>
+
+        <div class="era-cluster">
+          <div class="era-info">
+            <div class="era-title" id="val-era">Era I: Early Foraging</div>
+            <div class="season-row">
+              <span id="val-season">Yr 1 · Spring</span>
+              <div class="season-prog"><div class="season-prog-fill" id="bar-season"></div></div>
+            </div>
+          </div>
+          <button class="icon-btn" id="btn-speed" title="Toggle Game Speed (1x / 2x)">1x</button>
+          <button class="icon-btn" id="btn-pause" title="Pause / Resume">||</button>
+          <button class="icon-btn" id="btn-mute" title="Mute / Unmute Audio">SFX</button>
+        </div>
+      </div>
+
+      <div class="hud-middle">
+        <div class="goal-pill" id="val-goal"><strong>Next Era:</strong> Reach 20 Pop &amp; build 1 Pottery Kiln</div>
+        <div class="event-banner" id="event-banner">
+          <span id="event-text"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="dock-panel" id="build-dock">
+        <button class="build-btn" data-build="wheat_plot">
+          <img src="assets/sprites/wheat_plot.png" alt="Wheat &amp; Rice">
+          <span class="build-name">Wheat Plot</span>
+          <span class="build-cost">20 Grain · 4 Lab</span>
+        </button>
+        <button class="build-btn" data-build="foraging_grove">
+          <img src="assets/sprites/foraging_grove.png" alt="Forage Grove">
+          <span class="build-name">Forage Grove</span>
+          <span class="build-cost">15 Grain · 3 Lab</span>
+        </button>
+        <button class="build-btn" data-build="pottery_kiln">
+          <img src="assets/sprites/pottery_kiln.png" alt="Pottery Kiln">
+          <span class="build-name">Pottery Kiln</span>
+          <span class="build-cost">30 Grain · 3 Lab</span>
+        </button>
+        <button class="build-btn" data-build="irrigation_canal">
+          <img src="assets/sprites/irrigation_canal.png" alt="Irrigation">
+          <span class="build-name">Canal</span>
+          <span class="build-cost">35 Grain · 3 Lab</span>
+        </button>
+        <button class="build-btn" data-build="sanitation_well">
+          <img src="assets/sprites/sanitation_well.png" alt="Well">
+          <span class="build-name">Clean Well</span>
+          <span class="build-cost">28 Grain · 2 Lab</span>
+        </button>
+      </div>
+
+      <div class="plot-card" id="plot-card">
+        <div class="plot-card-info">
+          <div class="plot-card-title" id="plot-card-title">Wheat Plot Lv.1</div>
+          <div class="plot-card-desc" id="plot-card-desc">+18 Grain/season · Riverbank</div>
+        </div>
+        <div class="plot-card-actions">
+          <button class="icon-btn" id="btn-plot-upgrade">Upgrade</button>
+          <button class="icon-btn" id="btn-plot-clear">Clear</button>
+          <button class="icon-btn" id="btn-plot-close">X</button>
+        </div>
+      </div>
+
+      <div class="dock-panel" id="policy-dock">
+        <button class="policy-btn" id="btn-strict-laws">
+          <span class="policy-title" id="label-strict-laws">Strict Laws: OFF</span>
+          <span class="policy-sub">+35% Output · Sparks Unrest</span>
+        </button>
+        <button class="policy-btn dance-ready" id="btn-harvest-dance">
+          <span class="policy-title">Harvest Dance</span>
+          <span class="policy-sub" id="label-harvest-dance">22 Grain · -25% Unrest</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay (Over Live Animated Settlement) -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker">Neolithic Settlement Simulator</div>
+      <h1 class="modal-title">Sowing Civilization</h1>
+      <p class="modal-sub">
+        Guide your river valley from wild foraging to permanent farming. Balance abundant grain against harder labor, narrower diets, and crowd-borne disease to unlock Science &amp; Art.
+      </p>
+      <div class="tradeoff-grid">
+        <div class="tradeoff-item">
+          <strong>Surplus vs. Diet</strong>
+          Wheat plots multiply calories, but foraging groves &amp; pottery protect diet and storage.
+        </div>
+        <div class="tradeoff-item">
+          <strong>Growth vs. Disease</strong>
+          Larger villages supply labor, yet overcrowding requires clean wells to prevent outbreaks.
+        </div>
+        <div class="tradeoff-item">
+          <strong>Floods &amp; Droughts</strong>
+          Floods wash crops yet enrich silt; irrigation canals shield harvests from summer droughts.
+        </div>
+        <div class="tradeoff-item">
+          <strong>Laws vs. Celebration</strong>
+          Strict Laws boost work output but spark unrest; Harvest Dances restore harmony.
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-start" disabled>Loading Valley...</button>
+    </div>
+  </div>
+
+  <!-- End / Victory Overlay -->
+  <div id="end-overlay" class="overlay-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-kicker" id="end-kicker">Era IV Achieved</div>
+      <h2 class="modal-title" id="end-title">Science &amp; Art Unlocked!</h2>
+      <p class="modal-sub" id="end-desc">
+        Your balanced surplus sustained a healthy, thriving settlement—freeing minds for astronomy, pottery, and carved monuments.
+      </p>
+      <div class="cta-row">
+        <button class="cta-btn" id="btn-restart">New Settlement</button>
+        <button class="cta-btn secondary hidden" id="btn-continue">Keep Building</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

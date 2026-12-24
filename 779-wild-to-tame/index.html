@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Wild to Tame — Domestication &amp; Co-Evolution Lab</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-paper: #F5F0E4;
+      --card-bg: #FCF9F2;
+      --ink: #1C2B22;
+      --ink-muted: #4A5B50;
+      --sage: #2D6A4F;
+      --sage-light: #52B788;
+      --gold: #D99B26;
+      --gold-soft: #F4E1B2;
+      --rust: #C85A32;
+      --crimson: #B5332A;
+      --teal: #35606C;
+      --border: rgba(28, 43, 34, 0.2);
+      --shadow: 0 6px 18px rgba(28, 43, 34, 0.1);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-paper);
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      user-select: none;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 0;
+      touch-action: none;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 8px;
+    }
+
+    /* TOP HUD BAR */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(252, 249, 242, 0.92);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(4px);
+      flex-shrink: 0;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-mini {
+      font-family: 'Spectral', serif;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      margin-right: 4px;
+    }
+
+    .species-tabs {
+      display: flex;
+      gap: 5px;
+    }
+
+    .species-tab {
+      border: 1.5px solid var(--border);
+      background: #F4EFE2;
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      touch-action: manipulation;
+    }
+
+    .species-tab:hover {
+      border-color: var(--sage);
+      background: #EAF3EC;
+    }
+
+    .species-tab.active {
+      background: var(--sage);
+      color: #FAF6EB;
+      border-color: var(--ink);
+    }
+
+    .star-pip {
+      color: #F4C44E;
+      font-size: 13px;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: #F4EFE2;
+      border: 1.2px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .stat-label {
+      color: var(--ink-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .meter-track {
+      width: 78px;
+      height: 9px;
+      background: rgba(28, 43, 34, 0.12);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(28, 43, 34, 0.16);
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .stat-pill.warn {
+      border-color: var(--gold);
+      background: #FDF5DF;
+    }
+
+    .stat-pill.danger {
+      border-color: var(--crimson);
+      background: #FCE8E6;
+      animation: pulseDanger 1.1s infinite;
+    }
+
+    @keyframes pulseDanger {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(181, 51, 42, 0.35); }
+      50% { box-shadow: 0 0 0 5px rgba(181, 51, 42, 0); }
+    }
+
+    .icon-btn {
+      border: 1.5px solid var(--border);
+      background: #F4EFE2;
+      color: var(--ink);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      min-height: 36px;
+      min-width: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .icon-btn:hover {
+      background: #E8E1CF;
+    }
+
+    /* GOAL & CRISIS STRIP */
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(252, 249, 242, 0.85);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .status-strip.crisis {
+      background: #FCE8E6;
+      border-color: var(--crimson);
+      color: #7D1D16;
+    }
+
+    .status-strip.warning {
+      background: #FDF4DD;
+      border-color: var(--gold);
+      color: #6B4A08;
+    }
+
+    .goal-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .goal-badge {
+      background: var(--sage);
+      color: #FAF6EB;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+
+    .crisis-badge {
+      background: var(--crimson);
+      color: #FAF6EB;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .toast-note {
+      color: var(--sage);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* SPECIMEN TABLE GRID */
+    .lab-stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow-y: auto;
+      padding: 2px 0;
+    }
+
+    .specimen-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(150px, 1fr));
+      gap: 10px;
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      align-items: stretch;
+    }
+
+    .specimen-card {
+      position: relative;
+      background: var(--card-bg);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.2s ease;
+      touch-action: manipulation;
+    }
+
+    .specimen-card:hover:not(.culled):not(.sterile) {
+      transform: translateY(-3px);
+      border-color: var(--sage);
+    }
+
+    .specimen-card.selected {
+      border-color: var(--gold);
+      background: #FFFDF5;
+      box-shadow: 0 0 0 3px rgba(217, 155, 38, 0.3), var(--shadow);
+      transform: translateY(-4px);
+    }
+
+    .specimen-card.culled {
+      opacity: 0.36;
+      filter: grayscale(0.8);
+      border-style: dashed;
+      cursor: default;
+      transform: scale(0.97);
+    }
+
+    .specimen-card.sterile {
+      background: #EFECE5;
+      border-color: rgba(181, 51, 42, 0.45);
+      cursor: not-allowed;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11px;
+    }
+
+    .card-code {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .card-tag {
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-size: 10px;
+      border: 1px solid rgba(28, 43, 34, 0.16);
+      background: #EFEAD9;
+      color: var(--ink);
+    }
+
+    .card-tag.tag-Outcross { background: #DCECEF; color: #1F4954; border-color: #35606C; }
+    .card-tag.tag-Hybrid { background: #DFF2E6; color: #1B5239; border-color: #2D6A4F; }
+    .card-tag.tag-Inbred { background: #FBEBD0; color: #7C4F08; border-color: #D99B26; }
+    .card-tag.tag-Extreme { background: #FADBD8; color: #8B1E18; border-color: #B5332A; }
+    .card-tag.tag-Sterile { background: #D9D4C9; color: #7D1D16; border-color: #B5332A; }
+
+    .specimen-art-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    .specimen-canvas {
+      width: 136px;
+      height: 118px;
+      display: block;
+    }
+
+    .parent-badge {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      background: var(--gold);
+      color: var(--ink);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--ink);
+    }
+
+    .cost-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: rgba(252, 249, 242, 0.92);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: var(--ink-muted);
+    }
+
+    .cost-badge.heavy {
+      background: #FADBD8;
+      border-color: var(--crimson);
+      color: #8B1E18;
+      font-weight: 700;
+    }
+
+    .traits-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .trait-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .trait-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      line-height: 1.1;
+    }
+
+    .trait-bar-bg {
+      position: relative;
+      height: 7px;
+      background: rgba(28, 43, 34, 0.11);
+      border-radius: 99px;
+      overflow: visible;
+    }
+
+    .trait-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.25s ease;
+    }
+
+    .trait-tick {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 1.5px;
+      background: rgba(28, 43, 34, 0.45);
+    }
+
+    .trait-tick.extreme-tick {
+      background: rgba(181, 51, 42, 0.65);
+    }
+
+    .extreme-pill {
+      font-size: 10px;
+      background: #FCE8E6;
+      color: #8B1E18;
+      border: 1px solid rgba(181, 51, 42, 0.4);
+      border-radius: 5px;
+      padding: 3px 6px;
+      line-height: 1.2;
+    }
+
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      margin-top: auto;
+      padding-top: 3px;
+    }
+
+    .select-hint {
+      font-size: 11px;
+      color: var(--sage);
+      font-weight: 700;
+    }
+
+    .cull-btn {
+      border: 1.2px solid rgba(200, 90, 50, 0.55);
+      background: #FDF1EC;
+      color: #9A3B1B;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      min-height: 30px;
+      touch-action: manipulation;
+    }
+
+    .cull-btn:hover:not(:disabled) {
+      background: var(--rust);
+      color: #FAF6EB;
+    }
+
+    .cull-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    /* ACTION DOCK */
+    .action-dock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(252, 249, 242, 0.92);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow);
+      flex-shrink: 0;
+    }
+
+    .dock-info {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .dock-buttons {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1.8px solid var(--ink);
+      cursor: pointer;
+      min-height: 42px;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--sage);
+      color: #FAF6EB;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #23553E;
+    }
+
+    .btn-primary:disabled {
+      background: #B9C4BC;
+      border-color: rgba(28, 43, 34, 0.3);
+      color: #5E6A62;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #E4F0F2;
+      color: #1F4954;
+      border-color: var(--teal);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #CFE4E8;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      background: var(--crimson);
+      color: #FAF6EB;
+      border-color: #6B1712;
+    }
+
+    .btn-gold {
+      background: var(--gold);
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    /* EVOLUTION TREE DOCK */
+    .tree-dock {
+      background: rgba(252, 249, 242, 0.9);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 12px 4px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .tree-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--ink-muted);
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tree-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      width: 100%;
+    }
+
+    .tree-svg {
+      display: block;
+    }
+
+    /* OVERLAYS (TITLE / MILESTONE / GAMEOVER) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(28, 43, 34, 0.56);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: #FCF9F2;
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      max-width: 720px;
+      width: 100%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(28, 43, 34, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .modal-kicker {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--sage);
+      font-weight: 700;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', serif;
+      font-size: clamp(28px, 5vw, 44px);
+      margin: 0;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .modal-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    .lineage-picker {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      text-align: left;
+    }
+
+    .lineage-option {
+      border: 2px solid var(--border);
+      border-radius: 11px;
+      background: #F5F0E4;
+      padding: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: all 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .lineage-option:hover {
+      border-color: var(--sage);
+    }
+
+    .lineage-option.active {
+      border-color: var(--sage);
+      background: #EAF4ED;
+      box-shadow: 0 0 0 2px rgba(45, 106, 79, 0.25);
+    }
+
+    .lineage-option h3 {
+      font-family: 'Spectral', serif;
+      font-size: 16px;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .lineage-option p {
+      margin: 0;
+      font-size: 11px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    .lineage-preview-canvas {
+      width: 96px;
+      height: 82px;
+      align-self: center;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .rules-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: left;
+      font-size: 11px;
+      background: #F3EDE0;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+
+    .rules-strip strong {
+      display: block;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+
+    .champion-plate {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      background: #F5F0E4;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    /* RESPONSIVE ADJUSTMENTS */
+    @media (max-width: 960px) {
+      .specimen-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+      .specimen-canvas {
+        width: 118px;
+        height: 102px;
+      }
+    }
+
+    @media (max-height: 540px) {
+      #app {
+        gap: 4px;
+        padding: 4px 8px;
+      }
+      .hud-bar {
+        padding: 3px 8px;
+        gap: 4px;
+      }
+      .brand-mini {
+        font-size: 14px;
+      }
+      .species-tab {
+        padding: 3px 7px;
+        font-size: 11px;
+        min-height: 28px;
+      }
+      .stat-pill {
+        padding: 2px 7px;
+        font-size: 11px;
+      }
+      .icon-btn {
+        min-height: 28px;
+        min-width: 28px;
+        padding: 3px 6px;
+      }
+      .status-strip {
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      .lab-stage {
+        justify-content: flex-start;
+      }
+      .specimen-grid {
+        grid-template-columns: repeat(5, minmax(120px, 1fr));
+        gap: 6px;
+      }
+      .specimen-canvas {
+        width: 72px;
+        height: 62px;
+      }
+      .specimen-card {
+        padding: 5px 6px;
+        gap: 3px;
+      }
+      .trait-meta {
+        font-size: 10px;
+      }
+      .cull-btn {
+        min-height: 24px;
+        padding: 2px 6px;
+        font-size: 10px;
+      }
+      .select-hint {
+        font-size: 10px;
+      }
+      .tree-dock {
+        display: none;
+      }
+      .action-dock {
+        padding: 4px 8px;
+      }
+      .btn {
+        min-height: 34px;
+        padding: 5px 11px;
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 12px 16px;
+        gap: 8px;
+      }
+      .modal-title {
+        font-size: 26px;
+      }
+      .modal-sub {
+        font-size: 11px;
+      }
+      .lineage-preview-canvas {
+        width: 64px;
+        height: 54px;
+      }
+      .lineage-option {
+        padding: 6px 8px;
+        gap: 2px;
+      }
+      .lineage-option h3 {
+        font-size: 13px;
+      }
+      .lineage-option p,
+      .rules-strip {
+        display: none;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .lineage-picker,
+      .rules-strip {
+        grid-template-columns: 1fr;
+      }
+      .brand-mini {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div id="app">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="hud-group">
+        <span class="brand-mini">Wild to Tame</span>
+        <nav class="species-tabs" id="species-tabs" aria-label="Species lineages"></nav>
+      </div>
+
+      <div class="hud-group">
+        <div class="stat-pill">
+          <span class="stat-label">Gen</span>
+          <span class="stat-val" id="hud-gen">1</span>
+        </div>
+
+        <div class="stat-pill" id="pill-diversity">
+          <span class="stat-label">Diversity</span>
+          <div class="meter-track"><div class="meter-fill" id="bar-diversity" style="width: 88%; background: #2D6A4F;"></div></div>
+          <span class="stat-val" id="hud-diversity">88%</span>
+        </div>
+
+        <div class="stat-pill" id="pill-feed">
+          <span class="stat-label" id="hud-resource-label">Soil</span>
+          <span class="stat-val" id="hud-feed">5 / 3</span>
+        </div>
+
+        <div class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span class="stat-val" id="hud-score">0</span>
+        </div>
+
+        <button class="icon-btn" id="btn-reset" title="Restart Lineage" aria-label="Restart Lineage">↻</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Goal / Crisis Strip -->
+    <section class="status-strip" id="status-strip">
+      <div class="goal-text" id="status-left">
+        <span class="goal-badge">TARGET</span>
+        <span id="goal-copy">Reach 70+ in all 3 traits (keep &lt;= 92 &amp; Diversity &gt;= 25%)</span>
+      </div>
+      <div class="toast-note" id="toast-note">Select 2 parents to breed Gen 2</div>
+    </section>
+
+    <!-- Specimen Lab Table -->
+    <main class="lab-stage">
+      <div class="specimen-grid" id="specimen-grid"></div>
+    </main>
+
+    <!-- Action Dock -->
+    <section class="action-dock">
+      <div class="dock-info" id="dock-info">Selected Parents: 0 / 2 · Cull weak specimens to meet Soil budget</div>
+      <div class="dock-buttons">
+        <button class="btn btn-secondary" id="btn-outcross">Introduce Wild Outcross</button>
+        <button class="btn btn-primary" id="btn-breed" disabled>Select 2 Parents</button>
+      </div>
+    </section>
+
+    <!-- Branching Trait-Evolution Tree -->
+    <section class="tree-dock">
+      <div class="tree-header">
+        <strong>Branching Trait-Evolution Tree</strong>
+        <span id="tree-inspector">Gen 1 · Wild Founder Population</span>
+      </div>
+      <div class="tree-scroll" id="tree-container"></div>
+    </section>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="overlay-title">
+    <div class="modal-card">
+      <div class="modal-kicker">Botanical &amp; Genetics Co-Evolution Simulator</div>
+      <h1 class="modal-title">Wild to Tame</h1>
+      <p class="modal-sub">
+        Guide rapid artificial selection across generations. Amplify prized traits, cull underperformers under strict resource limits, avoid the <strong>Sterility Wall</strong> (&lt;20% Diversity), and watch out for fragile <strong>Over-Correction</strong> extremes (&gt;92).
+      </p>
+
+      <div class="lineage-picker" id="title-lineage-picker"></div>
+
+      <div class="rules-strip">
+        <div><strong>1. Select 2 Parents</strong>Click two viable specimens to cross into the next generation.</div>
+        <div><strong>2. Manage Diversity</strong>Breeding similar elites drops diversity. Use Wild Outcrosses to recover vigor.</div>
+        <div><strong>3. Balance Extremes</strong>Pushing any trait past 92 triggers a fragile over-correction penalty.</div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="start-btn" style="min-width: 220px; font-size: 15px;">Start Breeding</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Milestone Win Modal -->
+  <div class="overlay hidden" id="overlay-milestone">
+    <div class="modal-card">
+      <div class="modal-kicker">Domestication Milestone Achieved</div>
+      <h2 class="modal-title" id="ms-title">Golden Heirloom Sweet Corn</h2>
+      <p class="modal-sub" id="ms-summary"></p>
+      <div class="champion-plate">
+        <canvas id="ms-canvas" width="180" height="160" style="width: 150px; height: 132px;"></canvas>
+        <div style="text-align: left; font-size: 13px; line-height: 1.7;" id="ms-stats"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="ms-continue">Continue Experimenting</button>
+        <button class="btn btn-gold" id="ms-switch">Switch Species</button>
+        <button class="btn btn-secondary" id="ms-new">New Lineage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lineage Collapse (Game Over) Modal -->
+  <div class="overlay hidden" id="overlay-gameover">
+    <div class="modal-card">
+      <div class="modal-kicker" style="color: var(--crimson);">Genetic Bottleneck Collapse</div>
+      <h2 class="modal-title">Sterility Wall Reached</h2>
+      <p class="modal-sub" id="go-summary">
+        Genetic diversity fell below 20% and the lineage lost reproductive viability.
+      </p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="go-retry">Start New Lineage</button>
+        <button class="btn btn-secondary" id="go-switch">Switch Species</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

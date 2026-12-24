@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Solar Hive Quorum</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --gold: #f5b935;
+      --gold-bright: #ffe07d;
+      --amber: #d97a19;
+      --obsidian: rgba(16, 12, 8, 0.88);
+      --obsidian-solid: #140f0a;
+      --border-gold: rgba(245, 185, 53, 0.45);
+      --cyan: #5eead4;
+      --crimson: #f87171;
+      --emerald: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #120d08;
+      color: #fdf6e3;
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    #hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: var(--obsidian);
+      border: 1px solid var(--border-gold);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      min-width: 78px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #c9a769;
+      line-height: 1.1;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.urgent {
+      color: var(--crimson);
+    }
+
+    .stat-value.optimal {
+      color: var(--emerald);
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-gold);
+      background: var(--obsidian);
+      color: var(--gold-bright);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(48, 34, 16, 0.95);
+      border-color: var(--gold-bright);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert / Phase Banner */
+    #phase-banner {
+      align-self: center;
+      background: rgba(20, 14, 8, 0.9);
+      border: 1px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--gold-bright);
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      max-width: min(92vw, 560px);
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    }
+
+    #phase-banner.alert-split {
+      border-color: var(--crimson);
+      color: #fecaca;
+      background: rgba(64, 14, 14, 0.92);
+    }
+
+    #phase-banner.alert-storm {
+      border-color: var(--cyan);
+      color: #ccfbf1;
+      background: rgba(12, 38, 46, 0.92);
+    }
+
+    #phase-banner.alert-landing {
+      border-color: var(--emerald);
+      color: #dcfce7;
+      background: rgba(14, 42, 24, 0.92);
+    }
+
+    /* Bottom Action Bar */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-bar {
+      background: var(--obsidian);
+      border: 1px solid var(--border-gold);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      color: #e8d5b0;
+      max-width: min(56vw, 440px);
+      line-height: 1.35;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .telemetry-bar strong {
+      color: var(--gold-bright);
+    }
+
+    .action-dock {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .action-btn {
+      min-height: 46px;
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(180deg, rgba(66, 45, 14, 0.94), rgba(28, 19, 8, 0.96));
+      color: var(--gold-bright);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: transform 0.1s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      border-color: #fff2b2;
+      box-shadow: 0 0 18px rgba(245, 185, 53, 0.4);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .action-btn.polarize-ready {
+      border-color: var(--cyan);
+      color: #ccfbf1;
+      background: linear-gradient(180deg, rgba(16, 68, 72, 0.95), rgba(10, 32, 38, 0.96));
+      box-shadow: 0 0 18px rgba(94, 234, 212, 0.4);
+    }
+
+    .action-btn.polarize-active {
+      border-color: #99f6e4;
+      background: linear-gradient(180deg, rgba(20, 110, 108, 0.95), rgba(12, 54, 58, 0.96));
+      color: #ffffff;
+    }
+
+    .badge-cd {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.45);
+      color: #f3e2bc;
+    }
+
+    /* Fullscreen Overlays (Title, Round Clear, Game Over, Victory) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(18, 12, 6, 0.58) 0%, rgba(10, 7, 4, 0.84) 100%);
+      z-index: 20;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    .overlay.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .panel {
+      width: min(92vw, 520px);
+      background: linear-gradient(180deg, rgba(30, 21, 11, 0.95), rgba(16, 11, 6, 0.97));
+      border: 2px solid var(--gold);
+      border-radius: 14px;
+      padding: 24px 26px;
+      text-align: center;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.7), inset 0 0 24px rgba(245, 185, 53, 0.12);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+      font-weight: 700;
+    }
+
+    .panel h1 {
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+      margin-bottom: 10px;
+      text-shadow: 0 2px 12px rgba(245, 185, 53, 0.35);
+    }
+
+    .panel h2 {
+      font-size: clamp(22px, 4vw, 30px);
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin-bottom: 10px;
+    }
+
+    .panel p {
+      font-size: 15px;
+      line-height: 1.48;
+      color: #ead9b7;
+      margin-bottom: 16px;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+      text-align: left;
+    }
+
+    .rule-card {
+      background: rgba(12, 9, 5, 0.72);
+      border: 1px solid rgba(245, 185, 53, 0.28);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .rule-card .rc-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .rule-card .rc-body {
+      font-size: 12px;
+      color: #d6c39c;
+      line-height: 1.35;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .summary-box {
+      background: rgba(12, 9, 5, 0.72);
+      border: 1px solid rgba(245, 185, 53, 0.3);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .summary-box .sb-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #c9a769;
+    }
+
+    .summary-box .sb-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+
+    .cta-btn {
+      min-width: 180px;
+      min-height: 50px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 2px solid #ffe799;
+      background: linear-gradient(180deg, #f5b935 0%, #c97b14 100%);
+      color: #160f06;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(245, 185, 53, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .cta-btn:active {
+      transform: scale(0.96);
+    }
+
+    .cta-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .best-line {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #c9a769;
+      letter-spacing: 0.06em;
+    }
+
+    @media (max-width: 720px) {
+      .rules-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .stat-pill {
+        padding: 4px 8px;
+        min-width: 64px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
+      .telemetry-bar {
+        display: none;
+      }
+      .hud-bottom {
+        justify-content: flex-end;
+      }
+      .panel {
+        padding: 18px 16px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      #hud {
+        padding: 6px 12px;
+      }
+      .hud-header {
+        gap: 4px;
+      }
+      .stat-pill {
+        padding: 3px 8px;
+        min-width: 60px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      #phase-banner {
+        font-size: 11px;
+        padding: 3px 12px;
+      }
+      .telemetry-bar {
+        display: none;
+      }
+      .hud-bottom {
+        justify-content: flex-end;
+      }
+      .panel {
+        padding: 14px 18px;
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+      .rules-grid {
+        margin: 8px 0 12px;
+      }
+      .panel p {
+        margin-bottom: 10px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud">
+    <div class="hud-header">
+      <div class="hud-top">
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">Round</span>
+            <span class="stat-value" id="hud-round">1 / 3</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Dusk</span>
+            <span class="stat-value" id="hud-dusk">90s</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Quorum</span>
+            <span class="stat-value" id="hud-quorum">0%</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Swarm</span>
+            <span class="stat-value" id="hud-swarm">100%</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <button class="icon-btn" id="btn-mute" type="button" aria-label="Toggle Sound">SFX ON</button>
+        </div>
+      </div>
+
+      <div id="phase-banner">DECODE SCOUT WAGGLE VECTORS RELATIVE TO THE SUN</div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="telemetry-bar" id="telemetry-text">
+        <strong>Decoder:</strong> Sweep radar to align with dancing scout vectors. Tap optimal cavities to amplify quorum.
+      </div>
+      <div class="action-dock">
+        <button class="action-btn" id="btn-polarize" type="button">
+          <span>POLARIZE SKY</span>
+          <span class="badge-cd" id="polarize-cd">READY</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay active" id="overlay-title">
+    <div class="panel">
+      <div class="eyebrow">Swarm Democracy Radar</div>
+      <h1>SOLAR HIVE QUORUM</h1>
+      <p>Decode honeybee figure-eight waggle vectors relative to the drifting Sun, amplify the best tree-hollow cavity against rival scouts, and guide the Queen home before dusk.</p>
+      <div class="rules-grid">
+        <div class="rule-card">
+          <div class="rc-title">1. Decode</div>
+          <div class="rc-body">Sweep the polar radar onto scout waggle angles &amp; distance rings to reveal cavities.</div>
+        </div>
+        <div class="rule-card">
+          <div class="rc-title">2. Amplify</div>
+          <div class="rc-body">Tap high-Volume, high-Dryness hollows to boost quorum &amp; beat rival dancers.</div>
+        </div>
+        <div class="rule-card">
+          <div class="rc-title">3. Settle</div>
+          <div class="rc-body">Polarize clouds during solar drift, then escort the Queen into the winning hive.</div>
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-start" type="button" disabled>BEGIN SWARM</button>
+      <div class="best-line" id="title-best">BEST SCORE: 0</div>
+    </div>
+  </div>
+
+  <!-- Round Complete Overlay -->
+  <div class="overlay" id="overlay-round">
+    <div class="panel">
+      <div class="eyebrow" id="round-eyebrow">COLONY SETTLED</div>
+      <h2 id="round-title">HIVE ESTABLISHED</h2>
+      <p id="round-desc">The swarm achieved quorum and escorted the Queen safely inside before dusk.</p>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="sb-label">Selected Site</div>
+          <div class="sb-val" id="round-site">OPTIMAL</div>
+        </div>
+        <div class="summary-box">
+          <div class="sb-label">Round Bonus</div>
+          <div class="sb-val" id="round-bonus">+0</div>
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-next-round" type="button">NEXT MIGRATION</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Overlay -->
+  <div class="overlay" id="overlay-end">
+    <div class="panel">
+      <div class="eyebrow" id="end-eyebrow">MIGRATION COMPLETE</div>
+      <h2 id="end-title">SWARM VICTORIOUS</h2>
+      <p id="end-desc">Your honeybee colony decoded the skies and thrived across all three migrations.</p>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="sb-label">Final Score</div>
+          <div class="sb-val" id="end-score">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="sb-label">Best Score</div>
+          <div class="sb-val" id="end-best">0</div>
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-replay" type="button">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

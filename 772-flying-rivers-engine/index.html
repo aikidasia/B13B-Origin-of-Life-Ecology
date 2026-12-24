@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Flying Rivers Engine</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #06141e;
+      --panel-bg: rgba(7, 22, 33, 0.84);
+      --panel-border: rgba(56, 214, 240, 0.34);
+      --cyan: #38e8ff;
+      --cyan-soft: #9ff3ff;
+      --emerald: #34e89e;
+      --amber: #ffb84d;
+      --crimson: #ff4d5a;
+      --gold: #f5cc66;
+      --text-main: #eaf9ff;
+      --text-dim: #8eb6c9;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-display);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Root Overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      opacity: 0;
+      pointer-events: none !important;
+      visibility: hidden;
+    }
+
+    /* Top Telemetry Strip */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 11px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      max-width: calc(100% - 110px);
+    }
+
+    .metric-block {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding-right: 10px;
+      border-right: 1px solid rgba(142, 182, 201, 0.2);
+      min-width: 82px;
+    }
+
+    .metric-block:last-child {
+      padding-right: 0;
+      border-right: none;
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      line-height: 1.1;
+      margin-bottom: 2px;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.15;
+      white-space: nowrap;
+    }
+
+    .metric-value.cyan { color: var(--cyan); }
+    .metric-value.emerald { color: var(--emerald); }
+    .metric-value.amber { color: var(--amber); }
+    .metric-value.crimson { color: var(--crimson); }
+    .metric-value.gold { color: var(--gold); }
+
+    /* Moisture Recycling Bar + Tipping Line */
+    .recycling-block {
+      min-width: 185px;
+      padding-right: 12px;
+      border-right: 1px solid rgba(142, 182, 201, 0.2);
+    }
+
+    .recycling-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .bar-track {
+      position: relative;
+      height: 10px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 5px;
+      overflow: visible;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #1ea8e8, #38e8ff);
+      transition: width 0.18s ease-out, background 0.25s ease;
+    }
+
+    .bar-fill.warn {
+      background: linear-gradient(90deg, #e8891e, #ffb84d);
+    }
+
+    .bar-fill.danger {
+      background: linear-gradient(90deg, #d92638, #ff4d5a);
+    }
+
+    .tipping-marker {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      left: 45%;
+      width: 2px;
+      background: #ff4d5a;
+      box-shadow: 0 0 6px #ff4d5a;
+      z-index: 2;
+    }
+
+    .tipping-caption {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .tipping-caption .danger-txt {
+      color: #ff7a84;
+      font-weight: 700;
+    }
+
+    /* Top-right controls */
+    .top-controls {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(18, 56, 78, 0.9);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Contextual Alert Banner */
+    .alert-banner-wrap {
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+      min-height: 28px;
+    }
+
+    .alert-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      background: rgba(7, 24, 36, 0.88);
+      border: 1px solid var(--cyan);
+      color: var(--cyan-soft);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .alert-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .alert-banner.fire {
+      border-color: var(--crimson);
+      color: #ffd3d7;
+      background: rgba(58, 12, 18, 0.92);
+    }
+
+    .alert-banner.dust {
+      border-color: var(--gold);
+      color: #fff0c2;
+      background: rgba(46, 34, 10, 0.9);
+    }
+
+    .alert-banner.milestone {
+      border-color: var(--emerald);
+      color: #ccffea;
+      background: rgba(8, 44, 32, 0.92);
+    }
+
+    /* Sector Tooltip (desktop subtle) */
+    .sector-tooltip {
+      position: fixed;
+      bottom: 92px;
+      left: 16px;
+      background: rgba(7, 22, 33, 0.9);
+      border: 1px solid rgba(56, 214, 240, 0.35);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+      max-width: 240px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .sector-tooltip.visible {
+      opacity: 1;
+    }
+
+    .sector-tooltip .tt-title {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    /* Bottom Tool Dock */
+    .bottom-dock-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      width: 100%;
+    }
+
+    .bottom-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 13px;
+      padding: 8px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.55);
+    }
+
+    .energy-box {
+      display: flex;
+      flex-direction: column;
+      min-width: 96px;
+      padding-right: 10px;
+      border-right: 1px solid rgba(142, 182, 201, 0.22);
+    }
+
+    .energy-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    .energy-val {
+      color: var(--emerald);
+      font-weight: 700;
+    }
+
+    .energy-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #1ebd7e, #34e89e);
+      border-radius: 4px;
+      transition: width 0.12s linear;
+    }
+
+    .tool-buttons {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      min-width: 132px;
+      min-height: 50px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(142, 182, 201, 0.3);
+      background: rgba(12, 34, 48, 0.85);
+      color: var(--text-main);
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(18, 52, 72, 0.92);
+    }
+
+    .tool-btn:active {
+      transform: scale(0.96);
+    }
+
+    .tool-btn.active {
+      border-color: var(--cyan);
+      background: rgba(18, 66, 88, 0.96);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.35), inset 0 0 8px rgba(56, 232, 255, 0.16);
+    }
+
+    .tool-btn.active.corridor {
+      border-color: var(--emerald);
+      box-shadow: 0 0 14px rgba(52, 232, 158, 0.35);
+    }
+
+    .tool-btn.active.satellite {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(245, 204, 102, 0.35);
+    }
+
+    .tool-btn.disabled {
+      opacity: 0.55;
+    }
+
+    .tool-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 6px;
+    }
+
+    .tool-name {
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .tool-key {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--cyan-soft);
+    }
+
+    .tool-meta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .tool-cd-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      background: var(--amber);
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* Title & Game Over Modals */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(4, 18, 28, 0.38), rgba(4, 14, 22, 0.78));
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-backdrop.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .console-card {
+      width: min(520px, 94vw);
+      background: rgba(6, 20, 31, 0.92);
+      border: 1px solid rgba(56, 232, 255, 0.45);
+      border-radius: 16px;
+      padding: 26px 28px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(56, 232, 255, 0.12);
+      backdrop-filter: blur(12px);
+      text-align: center;
+    }
+
+    .console-card.danger-card {
+      border-color: rgba(255, 77, 90, 0.55);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 36px rgba(255, 77, 90, 0.18);
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .danger-card .eyebrow {
+      color: var(--crimson);
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 42px);
+      line-height: 1.05;
+      margin: 0 0 12px 0;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(56, 232, 255, 0.35);
+    }
+
+    .subtitle-copy {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      color: #c5e3f0;
+      margin: 0 0 18px 0;
+    }
+
+    .tool-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(14, 38, 54, 0.72);
+      border: 1px solid rgba(56, 214, 240, 0.22);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .legend-item strong {
+      display: block;
+      font-size: 12px;
+      color: var(--cyan-soft);
+      margin-bottom: 2px;
+    }
+
+    .legend-item span {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 210px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: 1px solid #7ff2ff;
+      background: linear-gradient(135deg, #139ec7, #27d3c4);
+      color: #031520;
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(39, 211, 196, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 14px 0 20px 0;
+    }
+
+    .stat-tile {
+      background: rgba(14, 34, 48, 0.78);
+      border: 1px solid rgba(142, 182, 201, 0.2);
+      border-radius: 9px;
+      padding: 9px 12px;
+      text-align: left;
+    }
+
+    .stat-tile .k {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-tile .v {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    /* Compact & Mobile Landscape Adjustments */
+    @media (max-width: 920px) {
+      .telemetry-strip {
+        padding: 5px 8px;
+        gap: 6px;
+        max-width: calc(100% - 92px);
+      }
+      .metric-block {
+        min-width: 64px;
+        padding-right: 7px;
+      }
+      .metric-value {
+        font-size: 13px;
+      }
+      .recycling-block {
+        min-width: 145px;
+      }
+      .tool-btn {
+        min-width: 108px;
+        min-height: 46px;
+        padding: 6px 9px;
+      }
+      .tool-name {
+        font-size: 13px;
+      }
+      .sector-tooltip {
+        display: none;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root {
+        padding: 6px 10px;
+      }
+      .console-card {
+        padding: 16px 20px;
+      }
+      .tool-legend {
+        margin-bottom: 12px;
+      }
+      .subtitle-copy {
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .bottom-dock {
+        padding: 5px 9px;
+        gap: 7px;
+      }
+      .tool-btn {
+        min-height: 44px;
+        padding: 5px 9px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .tool-key {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-root">
+    <!-- Top Telemetry Stack -->
+    <div style="display:flex;flex-direction:column;width:100%;">
+    <div class="top-bar hud-hidden" id="hud-top">
+      <div class="telemetry-strip">
+        <div class="recycling-block">
+          <div class="recycling-header">
+            <span class="metric-label">Moisture Recycling</span>
+            <span class="metric-value cyan" id="val-recycling">82%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" id="bar-recycling" style="width: 82%;"></div>
+            <div class="tipping-marker" title="Tipping Threshold (45%)"></div>
+          </div>
+          <div class="tipping-caption">
+            <span id="val-status">ENGINE STABLE</span>
+            <span class="danger-txt">TIP: 45%</span>
+          </div>
+        </div>
+
+        <div class="metric-block">
+          <span class="metric-label">Evap. Flux</span>
+          <span class="metric-value cyan" id="val-flux">19.4 Bt/d</span>
+        </div>
+
+        <div class="metric-block">
+          <span class="metric-label">Deforest.</span>
+          <span class="metric-value emerald" id="val-deforest">14.2%</span>
+        </div>
+
+        <div class="metric-block">
+          <span class="metric-label">Carbon Out</span>
+          <span class="metric-value" id="val-carbon">120 Mt</span>
+        </div>
+
+        <div class="metric-block">
+          <span class="metric-label">Saharan Dust</span>
+          <span class="metric-value gold" id="val-dust">IN 18s</span>
+        </div>
+
+        <div class="metric-block">
+          <span class="metric-label" id="lbl-season">2025 · WET</span>
+          <span class="metric-value emerald" id="val-score">0 PTS</span>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <button class="icon-btn" id="btn-pause" title="Pause (P)" aria-label="Pause">II</button>
+        <button class="icon-btn" id="btn-mute" title="Mute Audio (M)" aria-label="Mute">♪</button>
+      </div>
+    </div>
+
+    <!-- Event Alert Banner -->
+    <div class="alert-banner-wrap">
+      <div class="alert-banner" id="alert-banner"></div>
+    </div>
+    </div>
+
+    <!-- Sector Hover Telemetry Tooltip -->
+    <div class="sector-tooltip" id="sector-tooltip"></div>
+
+    <!-- Bottom Tool Dock -->
+    <div class="bottom-dock-wrap hud-hidden" id="hud-bottom">
+      <div class="bottom-dock">
+        <div class="energy-box">
+          <div class="energy-header">
+            <span>BUDGET</span>
+            <span class="energy-val" id="val-energy">100</span>
+          </div>
+          <div class="energy-track">
+            <div class="energy-fill" id="bar-energy" style="width: 100%;"></div>
+          </div>
+        </div>
+
+        <div class="tool-buttons">
+          <button class="tool-btn active corridor" id="tool-corridor" data-tool="corridor">
+            <div class="tool-top">
+              <span class="tool-name">Bio-Corridor</span>
+              <span class="tool-key">1</span>
+            </div>
+            <span class="tool-meta">12E · Drag to plant</span>
+            <div class="tool-cd-bar" id="cd-corridor"></div>
+          </button>
+
+          <button class="tool-btn" id="tool-seeding" data-tool="seeding">
+            <div class="tool-top">
+              <span class="tool-name">Cloud-Seed</span>
+              <span class="tool-key">2</span>
+            </div>
+            <span class="tool-meta">22E · Douse fires</span>
+            <div class="tool-cd-bar" id="cd-seeding"></div>
+          </button>
+
+          <button class="tool-btn satellite" id="tool-satellite" data-tool="satellite">
+            <div class="tool-top">
+              <span class="tool-name">Sat-Track</span>
+              <span class="tool-key">3</span>
+            </div>
+            <span class="tool-meta" id="meta-satellite">15E · Predict risk</span>
+            <div class="tool-cd-bar" id="cd-satellite"></div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay-backdrop" id="title-overlay">
+    <div class="console-card">
+      <div class="eyebrow">South America Biosphere-Climate Model</div>
+      <h1 class="title-heading">FLYING RIVERS ENGINE</h1>
+      <p class="subtitle-copy">
+        Keep continental moisture recycling above the <strong>45% Savanna Tipping Threshold</strong>.
+        Plant bio-corridors, douse mega firestorms, and harness Saharan dust pulses to sustain the Amazon rain engine.
+      </p>
+      <div class="tool-legend">
+        <div class="legend-item">
+          <strong>1 · Bio-Corridor</strong>
+          <span>Click/drag to grow fire-resistant canopy buffers.</span>
+        </div>
+        <div class="legend-item">
+          <strong>2 · Cloud-Seed</strong>
+          <span>Trigger rainstorms to douse active firestorms.</span>
+        </div>
+        <div class="legend-item">
+          <strong>3 · Sat-Track</strong>
+          <span>Reveal drought hotspots weeks before ignition.</span>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start">Launch Model</button>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="overlay-backdrop hidden" id="gameover-overlay">
+    <div class="console-card danger-card">
+      <div class="eyebrow">Continental Moisture Engine Stalled</div>
+      <h2 class="title-heading">SAVANNA TIPPING POINT</h2>
+      <p class="subtitle-copy" id="gameover-reason">
+        Moisture recycling fell below 45% and the flying rivers collapsed before reaching the Andes and southern plains.
+      </p>
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="k">Years Sustained</div>
+          <div class="v" id="go-years">0.0 yrs</div>
+        </div>
+        <div class="stat-tile">
+          <div class="k">Final Score</div>
+          <div class="v" id="go-score">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="k">Firestorms Doused</div>
+          <div class="v" id="go-fires">0</div>
+        </div>
+        <div class="stat-tile">
+          <div class="k">Corridors Planted</div>
+          <div class="v" id="go-corridors">0</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-restart">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

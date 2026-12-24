@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Synapse Loom</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #090d1c;
+      --panel-bg: rgba(13, 19, 40, 0.84);
+      --panel-border: rgba(176, 198, 255, 0.24);
+      --panel-glow: rgba(154, 134, 255, 0.18);
+      --text-main: #f2f5ff;
+      --text-muted: #a9b8e0;
+      --coral: #ff7eb6;
+      --mint: #5ef2c2;
+      --lavender: #c49bff;
+      --gold: #ffd97d;
+      --cyan: #66d9ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #ui-layer.hidden {
+      display: none;
+    }
+
+    /* Top HUD */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .glass-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 4px 18px rgba(4, 7, 18, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 7px 12px;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-pill {
+      cursor: pointer;
+      min-height: 40px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-pill:hover {
+      border-color: rgba(206, 222, 255, 0.55);
+      background: rgba(22, 31, 64, 0.92);
+    }
+
+    .btn-pill:active {
+      transform: scale(0.96);
+    }
+
+    .level-title-text {
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+    }
+
+    .level-sub-text {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    /* Goal tracker */
+    .goal-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 4px 18px rgba(4, 7, 18, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 6px 12px;
+    }
+
+    .goal-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .goal-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      color: #c5d1f0;
+      transition: all 0.2s ease;
+    }
+
+    .goal-chip .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .goal-chip.met {
+      background: rgba(94, 242, 194, 0.16);
+      border-color: rgba(94, 242, 194, 0.65);
+      color: #eafff8;
+      box-shadow: 0 0 12px rgba(94, 242, 194, 0.22);
+    }
+
+    .coherence-readout {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-left: 4px;
+      min-width: 88px;
+      text-align: right;
+    }
+
+    /* Bottom Dock & Tooltip */
+    .bottom-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #tooltip-bar {
+      pointer-events: none;
+      background: rgba(11, 16, 35, 0.9);
+      border: 1px solid rgba(196, 155, 255, 0.34);
+      border-radius: 10px;
+      padding: 5px 13px;
+      font-size: 12.5px;
+      color: #e6eeff;
+      text-align: center;
+      max-width: min(740px, 92vw);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      transition: opacity 0.15s ease;
+    }
+
+    #tooltip-bar strong {
+      color: var(--gold);
+      margin-right: 6px;
+    }
+
+    .palette-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 7px 10px;
+      box-shadow: 0 8px 28px rgba(4, 7, 20, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .tool-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 6px 12px;
+      border-radius: 11px;
+      border: 1px solid rgba(185, 205, 255, 0.2);
+      background: rgba(20, 28, 56, 0.72);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      background: rgba(30, 42, 82, 0.9);
+      border-color: rgba(220, 232, 255, 0.5);
+    }
+
+    .tool-btn.active {
+      background: rgba(44, 58, 112, 0.96);
+      border-color: var(--accent, var(--cyan));
+      box-shadow: 0 0 16px color-mix(in srgb, var(--accent, var(--cyan)) 45%, transparent), inset 0 0 10px rgba(255, 255, 255, 0.08);
+      transform: translateY(-1px);
+    }
+
+    .tool-btn.depleted {
+      opacity: 0.45;
+    }
+
+    .tool-swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      transform: rotate(45deg);
+      background: var(--accent, var(--cyan));
+      box-shadow: 0 0 10px var(--accent, var(--cyan));
+      flex-shrink: 0;
+    }
+
+    .tool-swatch.hex {
+      border-radius: 4px;
+      transform: none;
+      clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+    }
+
+    .tool-swatch.wire {
+      border-radius: 99px;
+      width: 16px;
+      height: 4px;
+      transform: rotate(-28deg);
+    }
+
+    .tool-swatch.erase {
+      border-radius: 3px;
+      transform: none;
+      background: #ff6b8b;
+      box-shadow: 0 0 10px #ff6b8b;
+    }
+
+    .tool-count {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #d7e4ff;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 48%, rgba(12, 18, 42, 0.35) 0%, rgba(7, 10, 24, 0.78) 72%);
+      transition: opacity 0.35s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .title-card {
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      background: rgba(12, 18, 39, 0.78);
+      border: 1px solid rgba(196, 155, 255, 0.38);
+      border-radius: 22px;
+      padding: 30px 28px 26px;
+      box-shadow: 0 18px 60px rgba(3, 5, 16, 0.8), 0 0 42px rgba(140, 120, 255, 0.18);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .prism-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--mint);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(94, 242, 194, 0.35);
+      background: rgba(94, 242, 194, 0.08);
+      margin-bottom: 12px;
+    }
+
+    .title-card h1 {
+      margin: 0 0 10px;
+      font-size: clamp(34px, 6vw, 52px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      background: linear-gradient(110deg, #ff99c8 0%, #c49bff 38%, #66d9ff 72%, #5ef2c2 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 32px rgba(196, 155, 255, 0.28);
+    }
+
+    .title-card p {
+      margin: 0 auto 22px;
+      max-width: 430px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: #d6e0fa;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 12px 30px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: linear-gradient(125deg, rgba(196, 155, 255, 0.34), rgba(102, 217, 255, 0.34));
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(102, 217, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+      transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 34px rgba(196, 155, 255, 0.55);
+      background: linear-gradient(125deg, rgba(196, 155, 255, 0.48), rgba(94, 242, 194, 0.42));
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .title-hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Modals (Level Complete & Level Select) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(6, 9, 22, 0.62);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(500px, 94vw);
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: rgba(13, 20, 44, 0.94);
+      border: 1px solid rgba(196, 155, 255, 0.42);
+      border-radius: 20px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.78), 0 0 36px rgba(94, 242, 194, 0.16);
+    }
+
+    .modal-card h2 {
+      margin: 6px 0 8px;
+      font-size: 24px;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+    }
+
+    .modal-card .percept-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      background: rgba(255, 217, 125, 0.14);
+      border: 1px solid rgba(255, 217, 125, 0.4);
+    }
+
+    .modal-card p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #d2dcf6;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+      text-align: left;
+    }
+
+    .level-option {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(176, 198, 255, 0.24);
+      background: rgba(20, 30, 62, 0.75);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .level-option:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .level-option.current {
+      border-color: var(--lavender);
+      background: rgba(46, 52, 108, 0.85);
+    }
+
+    .level-option .lv-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .level-option .lv-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .level-option .lv-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .solved-tag {
+      color: var(--mint);
+    }
+
+    /* Compact phone landscape & portrait adjustments */
+    @media (max-height: 460px), (max-width: 720px) {
+      #ui-layer {
+        padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      .glass-pill {
+        padding: 5px 9px;
+        font-size: 13px;
+      }
+      .level-sub-text {
+        display: none;
+      }
+      #tooltip-bar {
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+      .palette-dock {
+        padding: 5px 8px;
+        gap: 5px;
+      }
+      .tool-btn {
+        min-height: 40px;
+        padding: 5px 9px;
+        font-size: 12px;
+      }
+      .title-card {
+        padding: 20px 18px;
+      }
+      .title-card p {
+        font-size: 14px;
+        margin-bottom: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title Screen Overlay (over live animated neural loom) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="prism-badge">Emergent Neural Architecture</div>
+      <h1>SYNAPSE LOOM</h1>
+      <p>No single neuron knows a red apple. Wire sensory streams, memory-prediction loops, and attention spotlights to weave conscious awareness.</p>
+      <button id="start-btn" class="primary-cta" type="button">BEGIN WEAVING</button>
+      <div id="title-controls-hint" class="title-hint">Drag between nodes to wire • Click grid cells to place modules</div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-layer" class="hidden">
+    <div class="top-bar">
+      <div class="hud-group">
+        <button id="level-select-btn" class="glass-pill btn-pill" type="button" aria-label="Select Layer">
+          <span id="hud-level-name" class="level-title-text">Layer 1: Basic Reflex</span>
+          <span id="hud-level-sub" class="level-sub-text">Sensory Pathway</span>
+          <span style="opacity:0.7">▾</span>
+        </button>
+      </div>
+
+      <div id="goal-bar" class="goal-bar" aria-live="polite">
+        <span class="goal-label">Core</span>
+        <div id="goal-chips" style="display:inline-flex;gap:6px;flex-wrap:wrap;"></div>
+        <span id="coherence-readout" class="coherence-readout">0%</span>
+      </div>
+
+      <div class="hud-group">
+        <button id="hint-btn" class="glass-pill btn-pill" type="button">Hint</button>
+        <button id="clear-btn" class="glass-pill btn-pill" type="button">Clear</button>
+        <button id="mute-btn" class="glass-pill btn-pill" type="button" aria-label="Toggle Audio">Sound: On</button>
+      </div>
+    </div>
+
+    <div class="bottom-area">
+      <div id="tooltip-bar"><strong>Wire</strong> Drag from any module to another to route neural signals.</div>
+      <div id="palette-dock" class="palette-dock"></div>
+    </div>
+  </div>
+
+  <!-- Level Complete Modal -->
+  <div id="complete-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="percept-pill" id="complete-badge">Awareness Stabilized</div>
+      <h2 id="complete-title">Simple Sensation</h2>
+      <p id="complete-insight">Basic sensory signals now reach the awareness core.</p>
+      <div class="modal-actions">
+        <button id="stay-btn" class="glass-pill btn-pill" type="button">Keep Exploring</button>
+        <button id="next-level-btn" class="primary-cta" type="button">NEXT LAYER</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Selector Modal -->
+  <div id="levels-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="percept-pill">Ascending Awareness</div>
+      <h2>Select Cognitive Layer</h2>
+      <div id="level-grid" class="level-grid"></div>
+      <div class="modal-actions">
+        <button id="close-levels-btn" class="glass-pill btn-pill" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

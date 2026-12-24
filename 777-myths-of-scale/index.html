@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Myths of Scale</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --terracotta: #c85a32;
+      --terracotta-dark: #8e3619;
+      --ochre: #e8b55d;
+      --ochre-light: #f6e4be;
+      --parchment: #f8eed8;
+      --lapis: #1b4375;
+      --lapis-deep: #11294a;
+      --turquoise: #25969c;
+      --gold: #e6a825;
+      --umber: #2e1b12;
+      --ink: #24140d;
+      --danger: #c73626;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b2836;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .fresco-panel {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(248, 238, 216, 0.96) 0%, rgba(238, 220, 185, 0.96) 100%);
+      border: 2px solid var(--umber);
+      box-shadow: 0 4px 14px rgba(24, 12, 6, 0.35), inset 0 0 0 2px rgba(230, 168, 37, 0.45);
+      border-radius: 10px;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 92px;
+    }
+
+    .stat-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--parchment);
+      border: 1.5px solid var(--umber);
+      flex-shrink: 0;
+    }
+
+    .icon-pop { background: var(--lapis); }
+    .icon-food { background: #3b7a3e; }
+    .icon-cohesion { background: var(--turquoise); }
+    .icon-tokens { background: var(--terracotta); }
+
+    .stat-body {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6b4934;
+      font-weight: 700;
+    }
+
+    .stat-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .stat-delta {
+      font-size: 12px;
+      font-weight: 700;
+      color: #2c6e31;
+    }
+
+    .stat-delta.neg {
+      color: var(--danger);
+    }
+
+    .stat-bar {
+      width: 82px;
+      height: 5px;
+      background: rgba(46, 27, 18, 0.18);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      background: var(--turquoise);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .stat-bar-fill.pop-fill {
+      background: linear-gradient(90deg, var(--lapis), var(--gold));
+    }
+
+    .stat-bar-fill.warn {
+      background: var(--gold);
+    }
+
+    .stat-bar-fill.danger {
+      background: var(--danger);
+    }
+
+    /* Era & Controls Cluster */
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .era-badge {
+      padding: 7px 13px;
+      background: linear-gradient(135deg, var(--lapis-deep), var(--lapis));
+      color: var(--ochre-light);
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      box-shadow: 0 3px 10px rgba(17, 41, 74, 0.4);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .era-kicker {
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ochre);
+      font-weight: 700;
+    }
+
+    .era-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff8e7;
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      padding: 4px;
+      gap: 4px;
+    }
+
+    .ctrl-btn {
+      pointer-events: auto;
+      min-width: 38px;
+      min-height: 38px;
+      padding: 6px 10px;
+      border: 1.5px solid var(--umber);
+      border-radius: 7px;
+      background: var(--parchment);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: #fff7e2;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.active {
+      background: var(--lapis);
+      color: var(--parchment);
+      border-color: var(--gold);
+    }
+
+    /* Friction / Alert Banner */
+    #alert-banner {
+      align-self: center;
+      pointer-events: auto;
+      margin-top: 6px;
+      padding: 6px 16px;
+      border-radius: 20px;
+      background: rgba(199, 54, 38, 0.94);
+      color: #fff9eb;
+      border: 2px solid var(--ochre);
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      cursor: pointer;
+    }
+
+    #alert-banner.info {
+      background: rgba(27, 67, 117, 0.94);
+    }
+
+    /* Bottom Dock */
+    #hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    /* Build Tray */
+    #build-tray {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      padding: 8px 10px;
+      max-width: min(96vw, 880px);
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .build-card {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      width: 118px;
+      flex-shrink: 0;
+      padding: 7px 6px;
+      border: 2px solid rgba(46, 27, 18, 0.45);
+      border-radius: 8px;
+      background: rgba(255, 250, 238, 0.92);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      text-align: center;
+    }
+
+    .build-card:hover:not(.locked) {
+      border-color: var(--terracotta);
+      background: #fffdf5;
+      transform: translateY(-2px);
+    }
+
+    .build-card.selected {
+      border-color: var(--lapis);
+      background: #e9f2fc;
+      box-shadow: 0 0 0 2px var(--gold);
+    }
+
+    .build-card.locked {
+      opacity: 0.56;
+      cursor: not-allowed;
+      filter: grayscale(0.45);
+    }
+
+    .build-card img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+    }
+
+    .build-card-name {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-top: 3px;
+      color: var(--ink);
+    }
+
+    .build-card-cost {
+      font-size: 11px;
+      color: #6b4934;
+      margin-top: 2px;
+      font-weight: 700;
+    }
+
+    .build-card-yield {
+      font-size: 11px;
+      color: var(--lapis);
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    /* Inspector Pill */
+    #inspector-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .inspector-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--lapis-deep);
+    }
+
+    .inspector-sub {
+      font-size: 13px;
+      color: #5d3e2b;
+    }
+
+    /* Main Action Buttons */
+    .action-dock {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+    }
+
+    .action-btn {
+      pointer-events: auto;
+      position: relative;
+      min-height: 44px;
+      padding: 9px 18px;
+      border-radius: 9px;
+      border: 2px solid var(--umber);
+      background: linear-gradient(180deg, #d86e42 0%, #b44b24 100%);
+      color: #fff9ec;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 0 var(--terracotta-dark);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+
+    .action-btn:hover {
+      filter: brightness(1.07);
+    }
+
+    .action-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--terracotta-dark);
+    }
+
+    .action-btn.secondary {
+      background: linear-gradient(180deg, #275894 0%, #183a66 100%);
+      box-shadow: 0 3px 0 #0e233f;
+    }
+
+    .action-btn.active {
+      box-shadow: 0 0 0 2px var(--gold), 0 3px 0 var(--terracotta-dark);
+    }
+
+    .action-btn.muted {
+      background: linear-gradient(180deg, #7d6859 0%, #5c4b3f 100%);
+      box-shadow: 0 3px 0 #3a2f27;
+    }
+
+    .btn-badge {
+      position: absolute;
+      top: -7px;
+      right: -7px;
+      background: var(--gold);
+      color: var(--ink);
+      border: 1.5px solid var(--umber);
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      animation: pulseBadge 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseBadge {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 14, 10, 0.58);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(94vw, 680px);
+      max-height: 86dvh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      background: linear-gradient(180deg, #faf1de 0%, #efdec0 100%);
+      border: 3px solid var(--umber);
+      box-shadow: 0 14px 36px rgba(14, 8, 4, 0.55), inset 0 0 0 3px rgba(230, 168, 37, 0.5);
+      border-radius: 14px;
+      color: var(--ink);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid rgba(46, 27, 18, 0.2);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--lapis-deep);
+    }
+
+    .modal-subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: #5c3e2b;
+    }
+
+    /* Breakthrough List */
+    .tech-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+    }
+
+    .tech-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid rgba(46, 27, 18, 0.35);
+      background: rgba(255, 251, 242, 0.92);
+    }
+
+    .tech-card.unlocked {
+      border-color: #2f7a44;
+      background: #ecf7ec;
+    }
+
+    .tech-card.available {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(230, 168, 37, 0.35);
+    }
+
+    .tech-card.locked {
+      opacity: 0.65;
+    }
+
+    .tech-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tech-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--lapis-deep);
+    }
+
+    .tech-cap {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--terracotta-dark);
+      white-space: nowrap;
+    }
+
+    .tech-desc {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #4b3122;
+    }
+
+    .tech-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .tech-cost {
+      font-size: 12px;
+      font-weight: 700;
+      color: #6b4934;
+    }
+
+    /* Event Choices */
+    .event-kicker {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--parchment);
+      background: var(--terracotta);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .event-body {
+      font-size: 16px;
+      line-height: 1.45;
+      margin: 0 0 16px;
+      color: var(--ink);
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--umber);
+      background: #fffaf0;
+      cursor: pointer;
+      font-family: 'Spectral', Georgia, serif;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .choice-btn:hover {
+      background: #fff0cf;
+      transform: translateY(-1px);
+    }
+
+    .choice-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--lapis-deep);
+      display: block;
+    }
+
+    .choice-effect {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--terracotta-dark);
+      margin-top: 3px;
+      display: block;
+    }
+
+    /* Title Screen Overlay (over live animated valley) */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(24, 16, 10, 0.22) 0%, rgba(17, 25, 38, 0.62) 100%);
+      z-index: 40;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(92vw, 520px);
+      text-align: center;
+      padding: 28px 26px 26px;
+      background: linear-gradient(180deg, rgba(250, 241, 222, 0.96) 0%, rgba(236, 215, 178, 0.96) 100%);
+      border: 3px solid var(--umber);
+      box-shadow: 0 18px 44px rgba(10, 6, 3, 0.55), inset 0 0 0 3px rgba(230, 168, 37, 0.55);
+      border-radius: 16px;
+    }
+
+    .fresco-divider {
+      height: 8px;
+      width: 140px;
+      margin: 0 auto 14px;
+      border-radius: 4px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--lapis) 0 16px,
+        var(--gold) 16px 24px,
+        var(--terracotta) 24px 40px,
+        var(--turquoise) 40px 48px
+      );
+      border: 1px solid var(--umber);
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--terracotta-dark);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(34px, 6vw, 48px);
+      line-height: 1.05;
+      color: var(--lapis-deep);
+      text-shadow: 0 2px 0 rgba(230, 168, 37, 0.35);
+    }
+
+    .title-sub {
+      margin: 12px auto 20px;
+      font-size: 16px;
+      line-height: 1.42;
+      color: #472d1f;
+      max-width: 410px;
+    }
+
+    .start-cta {
+      min-height: 50px;
+      padding: 12px 34px;
+      font-size: 19px;
+      letter-spacing: 0.03em;
+    }
+
+    /* End Screen */
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 14px 0 20px;
+    }
+
+    .end-stat-box {
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(255, 250, 238, 0.85);
+      border: 1.5px solid rgba(46, 27, 18, 0.3);
+      text-align: center;
+    }
+
+    .end-stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--lapis-deep);
+      display: block;
+    }
+
+    .end-stat-lbl {
+      font-size: 12px;
+      color: #6b4934;
+    }
+
+    /* Compact responsive adjustments for narrow panes & landscape phones */
+    @media (max-width: 860px) {
+      #ui-root {
+        padding: calc(6px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+      }
+      .hud-stats {
+        gap: 8px;
+        padding: 5px 10px;
+      }
+      .stat-pill {
+        min-width: 74px;
+        gap: 5px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .stat-bar {
+        width: 62px;
+      }
+      .era-badge {
+        padding: 5px 9px;
+      }
+      .era-name {
+        font-size: 13px;
+      }
+      .build-card {
+        width: 102px;
+        padding: 5px 4px;
+      }
+      .build-card img {
+        width: 38px;
+        height: 38px;
+      }
+      .action-btn {
+        padding: 8px 14px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-sub {
+        margin: 8px auto 12px;
+        font-size: 14px;
+      }
+      .build-card {
+        width: 96px;
+      }
+      .build-card img {
+        width: 32px;
+        height: 32px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-screen">
+    <div class="title-card">
+      <div class="fresco-divider"></div>
+      <div class="title-kicker">Settlement Resource Simulator</div>
+      <h1 class="title-heading">Myths of Scale</h1>
+      <p class="title-sub">
+        Guide a prehistoric foraging band from <strong>50</strong> to <strong>50,000</strong> residents by unlocking shared myths, calendars, barter tokens, and civic laws.
+      </p>
+      <button id="btn-start" class="action-btn start-cta" type="button">Begin Chronicle</button>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD Overlay -->
+  <div id="ui-root" class="hidden">
+    <div id="hud-top">
+      <div class="fresco-panel hud-stats" aria-label="Settlement Resources">
+        <div class="stat-pill">
+          <div class="stat-icon icon-pop" title="Population">P</div>
+          <div class="stat-body">
+            <span class="stat-label">Population</span>
+            <div class="stat-value-row">
+              <span id="val-pop" class="stat-value">38</span>
+              <span id="val-cap" class="stat-delta">/ 50</span>
+            </div>
+            <div class="stat-bar"><div id="bar-pop" class="stat-bar-fill pop-fill" style="width: 10%"></div></div>
+          </div>
+        </div>
+
+        <div class="stat-pill">
+          <div class="stat-icon icon-food" title="Food">F</div>
+          <div class="stat-body">
+            <span class="stat-label">Food</span>
+            <div class="stat-value-row">
+              <span id="val-food" class="stat-value">60</span>
+              <span id="delta-food" class="stat-delta">+3.0/s</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="stat-pill">
+          <div class="stat-icon icon-cohesion" title="Cohesion">C</div>
+          <div class="stat-body">
+            <span class="stat-label">Cohesion</span>
+            <div class="stat-value-row">
+              <span id="val-cohesion" class="stat-value">78%</span>
+              <span id="delta-cohesion" class="stat-delta">+0.8/s</span>
+            </div>
+            <div class="stat-bar"><div id="bar-cohesion" class="stat-bar-fill" style="width: 78%"></div></div>
+          </div>
+        </div>
+
+        <div class="stat-pill">
+          <div class="stat-icon icon-tokens" title="Tokens">T</div>
+          <div class="stat-body">
+            <span class="stat-label">Tokens</span>
+            <div class="stat-value-row">
+              <span id="val-tokens" class="stat-value">25</span>
+              <span id="delta-tokens" class="stat-delta">+0.6/s</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="era-badge">
+          <span id="val-era-kicker" class="era-kicker">Era I</span>
+          <span id="val-era-name" class="era-name">Warm Campfires</span>
+        </div>
+
+        <div class="fresco-panel speed-group">
+          <button id="btn-pause" class="ctrl-btn" type="button" title="Pause">II</button>
+          <button id="btn-speed-1" class="ctrl-btn active" type="button" title="Normal Speed">1x</button>
+          <button id="btn-speed-2" class="ctrl-btn" type="button" title="Fast Speed">2x</button>
+          <button id="btn-mute" class="ctrl-btn" type="button" title="Toggle Audio">SFX</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="alert-banner" class="hidden">Social friction rising near cooperation cap! Unlock a Breakthrough.</div>
+
+    <div id="hud-bottom">
+      <div id="inspector-bar" class="fresco-panel hidden">
+        <div>
+          <div id="insp-title" class="inspector-title">Campfire (Lv 1)</div>
+          <div id="insp-sub" class="inspector-sub">+1.4 Cohesion/s · +0.6 Tokens/s</div>
+        </div>
+        <button id="btn-upgrade" class="action-btn secondary" type="button">Upgrade</button>
+        <button id="btn-demolish" class="ctrl-btn" type="button">Remove</button>
+        <button id="btn-insp-close" class="ctrl-btn" type="button">Close</button>
+      </div>
+
+      <div id="build-tray" class="fresco-panel hidden"></div>
+
+      <div class="fresco-panel action-dock">
+        <button id="btn-build" class="action-btn" type="button">Build</button>
+        <button id="btn-tech" class="action-btn secondary" type="button">
+          Breakthroughs
+          <span id="tech-badge" class="btn-badge hidden">NEW</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Breakthroughs Modal -->
+  <div id="modal-tech" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Coordination Breakthroughs</h2>
+          <p class="modal-subtitle">Unlock shared symbolic tools to scale peaceful cooperation past natural fracture caps.</p>
+        </div>
+        <button id="btn-tech-close" class="ctrl-btn" type="button">Close</button>
+      </div>
+      <div id="tech-grid" class="tech-grid"></div>
+    </div>
+  </div>
+
+  <!-- Social Event Modal -->
+  <div id="modal-event" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="event-kicker" id="event-kicker">Social Event</div>
+      <h2 class="modal-title" id="event-title">Rival Migration</h2>
+      <p class="event-body" id="event-body"></p>
+      <div id="event-choices" class="choice-list"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
+  <div id="modal-end" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align: center;">
+      <div class="fresco-divider"></div>
+      <div class="event-kicker" id="end-kicker">Chronicle Complete</div>
+      <h2 class="modal-title" id="end-title">Sunlit Metropolis of 50,000</h2>
+      <p class="event-body" id="end-body" style="margin-top: 10px;"></p>
+      <div class="end-stats">
+        <div class="end-stat-box">
+          <span id="end-pop" class="end-stat-val">50,000</span>
+          <span class="end-stat-lbl">Peak Residents</span>
+        </div>
+        <div class="end-stat-box">
+          <span id="end-techs" class="end-stat-val">6 / 6</span>
+          <span class="end-stat-lbl">Breakthroughs</span>
+        </div>
+        <div class="end-stat-box">
+          <span id="end-era" class="end-stat-val">River City</span>
+          <span class="end-stat-lbl">Final Era</span>
+        </div>
+      </div>
+      <button id="btn-retry" class="action-btn start-cta" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Reef Symbiosis Balance</title>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #062a3a;
+      --panel-bg: rgba(7, 36, 52, 0.84);
+      --panel-border: rgba(94, 234, 212, 0.34);
+      --panel-glow: 0 8px 28px rgba(3, 18, 28, 0.55);
+      --text-main: #f0fdfa;
+      --text-muted: #a5d8dd;
+      --accent-teal: #2dd4bf;
+      --accent-cyan: #38bdf8;
+      --accent-coral: #fb7185;
+      --accent-amber: #fbbf24;
+      --accent-lime: #84cc16;
+      --accent-purple: #c084fc;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Stack (keeps event banner cleanly below top bar, never over center reef) */
+    #hud-top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 14px;
+      box-shadow: var(--panel-glow);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 8px 12px;
+      pointer-events: auto;
+    }
+
+    /* Left Telemetry Cluster */
+    #hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      min-width: 78px;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .metric-value {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+    }
+
+    .metric-bar {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .metric-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 160ms ease, background-color 160ms ease;
+    }
+
+    /* Center Balance Scale Fulcrum */
+    #hud-fulcrum {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 218px;
+      padding: 7px 14px 6px;
+      gap: 6px;
+    }
+
+    .fulcrum-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      gap: 8px;
+    }
+
+    .fulcrum-status {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .fulcrum-svg {
+      width: 184px;
+      height: 36px;
+      overflow: visible;
+    }
+
+    /* Right Phase & Controls Cluster */
+    #hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #hud-mission {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+    }
+
+    .mission-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .mission-phase {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent-teal);
+      white-space: nowrap;
+    }
+
+    .mission-timer {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 19px;
+      line-height: 1.05;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--panel-glow);
+      transition: transform 110ms ease, border-color 140ms ease, background-color 140ms ease;
+      pointer-events: auto;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--accent-teal);
+      background: rgba(16, 62, 84, 0.92);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Event Banner (anchored cleanly below top bar) */
+    #event-banner-wrap {
+      display: flex;
+      justify-content: center;
+      min-height: 28px;
+      pointer-events: none;
+    }
+
+    #event-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(12, 40, 56, 0.9);
+      border: 1.5px solid rgba(251, 191, 36, 0.65);
+      color: #fef3c7;
+      font-size: 13px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #event-banner.danger {
+      border-color: rgba(251, 113, 133, 0.85);
+      background: rgba(76, 15, 29, 0.9);
+      color: #ffe4e6;
+    }
+
+    #event-banner.positive {
+      border-color: rgba(45, 212, 191, 0.8);
+      background: rgba(8, 56, 62, 0.9);
+      color: #ccfbf1;
+    }
+
+    /* Bottom Action Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    #energy-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 148px;
+      padding: 8px 12px;
+    }
+
+    .energy-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .energy-bar {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .energy-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #06b6d4, #2dd4bf);
+      transition: width 120ms ease;
+    }
+
+    #tool-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      flex: 1;
+      max-width: 640px;
+      margin: 0 auto;
+      pointer-events: none;
+    }
+
+    .tool-btn {
+      flex: 1;
+      min-height: 54px;
+      min-width: 120px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      border: 1.5px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: var(--panel-glow);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 110ms ease, border-color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+      pointer-events: auto;
+      position: relative;
+    }
+
+    .tool-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--accent-teal);
+      background: rgba(12, 54, 74, 0.94);
+    }
+
+    .tool-btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .tool-btn.cool-btn { border-color: rgba(56, 189, 248, 0.55); }
+    .tool-btn.ph-btn { border-color: rgba(192, 132, 252, 0.55); }
+    .tool-btn.fish-btn { border-color: rgba(45, 212, 191, 0.6); }
+
+    .tool-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .tool-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .key-badge {
+      position: absolute;
+      top: 5px;
+      left: 7px;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+    }
+
+    #debris-hint-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      min-width: 138px;
+      padding: 8px 12px;
+    }
+
+    .debris-count {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      color: var(--accent-amber);
+    }
+
+    /* Fullscreen Overlays (Title, Pause, Win/Loss) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 42%, rgba(4, 34, 48, 0.56), rgba(3, 18, 28, 0.82));
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      pointer-events: auto;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(540px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(8, 46, 64, 0.94), rgba(5, 26, 40, 0.96));
+      border: 2px solid rgba(94, 234, 212, 0.48);
+      border-radius: 22px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 54px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.16);
+      border: 1px solid rgba(45, 212, 191, 0.45);
+      color: #99f6e4;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.04;
+      letter-spacing: 0.02em;
+      background: linear-gradient(180deg, #ffffff 10%, #99f6e4 55%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.48;
+      color: #d8f3f6;
+      max-width: 460px;
+    }
+
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+    }
+
+    .how-item {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(148, 226, 233, 0.2);
+      border-radius: 12px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: #e0f7fa;
+    }
+
+    .how-item strong {
+      display: block;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      margin-bottom: 2px;
+      color: #5eead4;
+      letter-spacing: 0.02em;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      flex: 1;
+      min-width: 110px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(148, 226, 233, 0.24);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .stat-pill-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-pill-val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .primary-btn {
+      min-width: 180px;
+      min-height: 48px;
+      padding: 12px 28px;
+      border-radius: 999px;
+      border: 2px solid #99f6e4;
+      background: linear-gradient(180deg, #2dd4bf 0%, #0d9488 100%);
+      color: #042f2e;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(13, 148, 136, 0.5);
+      transition: transform 110ms ease, filter 140ms ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .secondary-btn {
+      min-width: 132px;
+      min-height: 46px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(148, 226, 233, 0.45);
+      background: rgba(12, 50, 68, 0.85);
+      color: var(--text-main);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      cursor: pointer;
+      transition: transform 110ms ease, border-color 140ms ease;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--accent-teal);
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Compact responsive adjustments for ~820px editor pane & 844x390 landscape phones */
+    @media (max-width: 920px) {
+      #ui-root {
+        padding: calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left));
+      }
+      .hud-card {
+        padding: 6px 9px;
+        border-radius: 11px;
+      }
+      #hud-metrics {
+        gap: 8px;
+      }
+      .metric {
+        min-width: 64px;
+      }
+      .metric-value {
+        font-size: 15px;
+      }
+      #hud-fulcrum {
+        min-width: 156px;
+        padding: 4px 10px 6px;
+      }
+      .fulcrum-svg {
+        width: 140px;
+        height: 30px;
+      }
+      .mission-timer {
+        font-size: 16px;
+      }
+      .tool-btn {
+        min-height: 46px;
+        min-width: 96px;
+        padding: 6px 8px;
+      }
+      .tool-title {
+        font-size: 13.5px;
+      }
+      .tool-sub {
+        font-size: 10.5px;
+      }
+      #energy-card, #debris-hint-card {
+        min-width: 112px;
+        padding: 6px 9px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .key-badge { display: none; }
+      .modal-card {
+        padding: 14px 18px;
+        gap: 8px;
+      }
+      .game-title {
+        font-size: 28px;
+      }
+      .modal-desc {
+        font-size: 12.5px;
+      }
+      .how-grid {
+        gap: 6px;
+      }
+      .how-item {
+        padding: 6px 8px;
+        font-size: 11.5px;
+      }
+      .primary-btn {
+        min-height: 42px;
+        padding: 8px 22px;
+        font-size: 17px;
+      }
+      #event-banner-wrap {
+        margin-top: 2px;
+        min-height: 22px;
+      }
+      #event-banner {
+        font-size: 12px;
+        padding: 3px 11px;
+      }
+    }
+
+    @media (pointer: coarse) {
+      .key-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD Stack -->
+    <div id="hud-top-stack">
+      <!-- Top HUD -->
+      <div id="hud-top" class="hud-hidden">
+        <div id="hud-metrics" class="hud-card">
+          <div class="metric">
+            <span class="metric-label">Reef Health</span>
+            <span id="val-health" class="metric-value" style="color:#5eead4">82%</span>
+            <div class="metric-bar"><div id="bar-health" class="metric-bar-fill" style="width:82%;background:#2dd4bf"></div></div>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Temp Anom.</span>
+            <span id="val-temp" class="metric-value" style="color:#38bdf8">+0.5°C</span>
+            <div class="metric-bar"><div id="bar-temp" class="metric-bar-fill" style="width:18%;background:#38bdf8"></div></div>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Ocean pH</span>
+            <span id="val-ph" class="metric-value" style="color:#c084fc">8.10</span>
+            <div class="metric-bar"><div id="bar-ph" class="metric-bar-fill" style="width:83%;background:#c084fc"></div></div>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Macroalgae</span>
+            <span id="val-algae" class="metric-value" style="color:#84cc16">12%</span>
+            <div class="metric-bar"><div id="bar-algae" class="metric-bar-fill" style="width:12%;background:#84cc16"></div></div>
+          </div>
+        </div>
+
+        <!-- Balance Scale Fulcrum -->
+        <div id="hud-fulcrum" class="hud-card" aria-label="Symbiosis Balance Scale">
+          <div class="fulcrum-header">
+            <span style="color:#fb7185">Stress</span>
+            <span id="val-fulcrum-status" class="fulcrum-status" style="color:#5eead4">Balanced</span>
+            <span style="color:#2dd4bf">Symbiosis</span>
+          </div>
+          <svg class="fulcrum-svg" viewBox="0 0 184 36">
+            <polygon points="92,16 83,34 101,34" fill="#38bdf8" opacity="0.85"></polygon>
+            <circle cx="92" cy="15" r="4" fill="#f0fdfa"></circle>
+            <g id="fulcrum-beam" transform="rotate(0 92 15)">
+              <line x1="22" y1="15" x2="162" y2="15" stroke="#e2e8f0" stroke-width="3.5" stroke-linecap="round"></line>
+              <circle cx="24" cy="15" r="7" fill="#fb7185" stroke="#ffe4e6" stroke-width="1.5"></circle>
+              <circle cx="160" cy="15" r="7" fill="#2dd4bf" stroke="#ccfbf1" stroke-width="1.5"></circle>
+            </g>
+          </svg>
+        </div>
+
+        <div id="hud-right">
+          <div id="hud-mission" class="hud-card">
+            <div class="mission-block">
+              <span id="val-phase" class="mission-phase">Phase 1 / 3</span>
+              <span id="val-timer" class="mission-timer">02:00</span>
+            </div>
+            <div class="mission-block">
+              <span class="metric-label">Score</span>
+              <span id="val-score" class="mission-timer" style="color:#fde68a">0</span>
+            </div>
+          </div>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Sound" title="Toggle Sound (M)"></button>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game" title="Pause (P)">❚❚</button>
+        </div>
+      </div>
+
+      <!-- Contextual Event Banner -->
+      <div id="event-banner-wrap">
+        <div id="event-banner">Thermal swell approaching — keep cooling currents flowing!</div>
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div id="hud-bottom" class="hud-hidden">
+      <div id="energy-card" class="hud-card">
+        <div class="energy-top">
+          <span class="metric-label">Flow Energy</span>
+          <span id="val-energy" class="metric-value" style="font-size:16px;color:#5eead4">60</span>
+        </div>
+        <div class="energy-bar"><div id="bar-energy" class="energy-bar-fill" style="width:60%"></div></div>
+      </div>
+
+      <div id="tool-bar">
+        <button id="btn-cool" class="tool-btn cool-btn" type="button">
+          <span class="key-badge">1</span>
+          <span class="tool-title">❄ Cool Pulse</span>
+          <span class="tool-sub">-0.65°C · 22 Energy</span>
+        </button>
+        <button id="btn-ph" class="tool-btn ph-btn" type="button">
+          <span class="key-badge">2</span>
+          <span class="tool-title">⚗ Buffer pH</span>
+          <span class="tool-sub">+0.14 pH · 20 Energy</span>
+        </button>
+        <button id="btn-fish" class="tool-btn fish-btn" type="button">
+          <span class="key-badge">3</span>
+          <span class="tool-title">🐟 Parrotfish <span id="val-fish-count">(2/6)</span></span>
+          <span class="tool-sub">Graze Algae · 26 Energy</span>
+        </button>
+      </div>
+
+      <div id="debris-hint-card" class="hud-card">
+        <span class="metric-label">Storm Debris</span>
+        <span id="val-debris" class="debris-count">0 Clear</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="overlay-title" class="overlay">
+    <div class="modal-card">
+      <span class="title-badge">Marine Symbiosis Conservation</span>
+      <h1 class="game-title">Reef Symbiosis Balance</h1>
+      <p class="modal-desc">
+        Marine heatwaves stress photosynthetic algae inside coral polyps, turning vibrant reefs chalk-white.
+        Balance sea temperature, ocean pH, and grazing parrotfish to restore the reef before macroalgae smothers it.
+      </p>
+      <div class="how-grid">
+        <div class="how-item">
+          <strong>❄ Temp Regulators</strong>
+          Counter heatwaves before corals expel zooxanthellae algae.
+        </div>
+        <div class="how-item">
+          <strong>⚗ Carbonate Dosing</strong>
+          Keep ocean pH above 8.00 so bleached corals recover color.
+        </div>
+        <div class="how-item">
+          <strong>🐟 Parrotfish Grazers</strong>
+          Deploy parrotfish to nibble down encroaching macroalgae.
+        </div>
+        <div class="how-item">
+          <strong id="debris-instruction-title">🪵 Clear Storm Debris</strong>
+          <span id="debris-instruction-copy">Click debris piles blocking currents to restore flow &amp; gain energy.</span>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-start" class="primary-btn" type="button" disabled>Loading Reef…</button>
+      </div>
+      <div id="title-highscore" style="font-size:12.5px;color:#99f6e4;opacity:0.9"></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="overlay-pause" class="overlay hidden">
+    <div class="modal-card" style="max-width:420px">
+      <span class="title-badge">Paused</span>
+      <h2 class="game-title" style="font-size:34px">Currents Held</h2>
+      <p class="modal-desc">Take a breath and check the symbiosis fulcrum before resuming reef conservation.</p>
+      <div class="btn-row">
+        <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+        <button id="btn-restart-pause" class="secondary-btn" type="button">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End Overlay (Victory / Defeat) -->
+  <div id="overlay-end" class="overlay hidden">
+    <div class="modal-card">
+      <span id="end-badge" class="title-badge">Mission Complete</span>
+      <h2 id="end-title" class="game-title">Reef Restored!</h2>
+      <p id="end-desc" class="modal-desc"></p>
+      <div class="stats-row">
+        <div class="stat-pill">
+          <div class="stat-pill-label">Reef Health</div>
+          <div id="end-health" class="stat-pill-val">84%</div>
+        </div>
+        <div class="stat-pill">
+          <div class="stat-pill-label">Score</div>
+          <div id="end-score" class="stat-pill-val" style="color:#fde68a">1250</div>
+        </div>
+        <div class="stat-pill">
+          <div class="stat-pill-label">Best Score</div>
+          <div id="end-best" class="stat-pill-val" style="color:#5eead4">1250</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-replay" class="primary-btn" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
