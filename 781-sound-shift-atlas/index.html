@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Sound-Shift Atlas</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f5ebd6;
+      --parchment-deep: #e8d8b9;
+      --parchment-dark: rgba(30, 22, 16, 0.90);
+      --ink: #2b1f16;
+      --ink-muted: #614b38;
+      --gold: #e5b343;
+      --gold-bright: #ffd972;
+      --gold-glow: rgba(247, 201, 72, 0.45);
+      --sea: #1b3a4b;
+      --teal: #2b6b7d;
+      --amber: #c96a2b;
+      --emerald: #2f7d57;
+      --crimson: #a83a32;
+      --border: rgba(122, 92, 56, 0.45);
+      --shadow: 0 10px 28px rgba(15, 11, 8, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #162e3b;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: linear-gradient(180deg, rgba(248, 239, 220, 0.96), rgba(235, 220, 190, 0.96));
+      border: 1.5px solid #8a6a3f;
+      border-radius: 8px;
+      padding: 6px 12px;
+      box-shadow: 0 4px 14px rgba(14, 18, 22, 0.35), inset 0 1px 0 rgba(255, 252, 240, 0.7);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .era-tag {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .phase-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--sea);
+      color: var(--parchment);
+    }
+
+    .phase-pill.reconstruct {
+      background: #8a5a18;
+      color: #fff6db;
+    }
+
+    .score-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #7c4d0f;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: linear-gradient(180deg, rgba(248, 239, 220, 0.96), rgba(232, 215, 182, 0.96));
+      border: 1.5px solid #8a6a3f;
+      border-radius: 8px;
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 6px 11px;
+      min-height: 36px;
+      min-width: 36px;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(14, 18, 22, 0.3);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: #fff4da;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Main Workspace Layout: open map left, Scholar's Folio right */
+    #main-row {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+      gap: 12px;
+      position: relative;
+    }
+
+    /* Floating map feedback toast */
+    #map-toast {
+      position: absolute;
+      left: 16px;
+      bottom: 12px;
+      max-width: min(460px, calc(100% - 370px));
+      background: rgba(24, 34, 42, 0.92);
+      border: 1.5px solid var(--gold);
+      color: #fdf5e4;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 14px;
+      line-height: 1.35;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+    }
+
+    #map-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #map-toast strong {
+      color: var(--gold-bright);
+    }
+
+    /* Scholar's Folio (Right Side Panel) */
+    #folio-panel {
+      width: 330px;
+      max-width: 42vw;
+      background: linear-gradient(180deg, rgba(248, 240, 222, 0.96), rgba(235, 221, 193, 0.97));
+      border: 2px solid #8a6a3f;
+      border-radius: 12px;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 252, 242, 0.8);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .folio-header {
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(212, 185, 134, 0.35), rgba(212, 185, 134, 0.08));
+    }
+
+    .folio-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .folio-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .folio-body {
+      padding: 10px 14px 12px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .folio-subtitle {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    /* Proto lexicon strip */
+    .lexicon-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .proto-chip {
+      background: rgba(27, 58, 75, 0.1);
+      border: 1px solid rgba(27, 58, 75, 0.28);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .proto-chip strong {
+      font-family: 'SpaceMono', monospace;
+      color: var(--sea);
+    }
+
+    /* Shift Rule Cards */
+    .rule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .rule-card {
+      width: 100%;
+      text-align: left;
+      background: #fbf4e6;
+      border: 1.5px solid #9d7e54;
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .rule-card:hover:not(:disabled) {
+      background: #fff9ec;
+      border-color: #c28b2c;
+      transform: translateY(-1px);
+    }
+
+    .rule-card.applied {
+      background: rgba(47, 125, 87, 0.12);
+      border-color: rgba(47, 125, 87, 0.55);
+      cursor: default;
+    }
+
+    .rule-region {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .rule-desc {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .rule-formula {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--sea);
+      color: #fdf6e7;
+      white-space: nowrap;
+    }
+
+    .rule-card.applied .rule-formula {
+      background: var(--emerald);
+    }
+
+    /* Primary & Secondary Buttons */
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(180deg, #e5b343, #c48a20);
+      border: 1.5px solid #7d520c;
+      border-radius: 8px;
+      color: #241605;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      padding: 10px 14px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(125, 82, 12, 0.35), inset 0 1px 0 rgba(255, 244, 200, 0.65);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: rgba(255, 250, 238, 0.85);
+      border: 1.5px solid #8a6a3f;
+      border-radius: 8px;
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 13.5px;
+      padding: 7px 12px;
+      min-height: 38px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: #fff9ec;
+    }
+
+    /* Reconstruction Phase UI */
+    .proto-banner {
+      background: linear-gradient(135deg, #1b3a4b, #234c61);
+      color: #fdf5e4;
+      border: 1.5px solid var(--gold);
+      border-radius: 9px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .proto-meaning {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #b7d3de;
+      font-family: 'SpaceMono', monospace;
+    }
+
+    .proto-root-display {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      letter-spacing: 0.04em;
+    }
+
+    .step-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #7c4d0f;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .dialect-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dialect-row {
+      width: 100%;
+      text-align: left;
+      background: #fbf4e6;
+      border: 1.5px solid #a98b62;
+      border-radius: 8px;
+      padding: 7px 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dialect-row:hover {
+      background: #fff9ec;
+      border-color: #c28b2c;
+    }
+
+    .dialect-row.flagged {
+      background: rgba(201, 106, 43, 0.16);
+      border-color: var(--amber);
+      box-shadow: inset 0 0 0 1px var(--amber);
+    }
+
+    .dialect-row.solved-cognate {
+      background: rgba(229, 179, 67, 0.22);
+      border-color: #c58d1c;
+    }
+
+    .dialect-row.solved-loanword {
+      background: rgba(201, 106, 43, 0.2);
+      border-color: var(--amber);
+      border-style: dashed;
+    }
+
+    .dialect-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .dialect-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--ink);
+    }
+
+    .dialect-law {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .dialect-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    .dialect-word {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--sea);
+    }
+
+    .dialect-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .dialect-badge.loan {
+      background: var(--amber);
+      color: #fff8ee;
+    }
+
+    .dialect-badge.cog {
+      background: #c58d1c;
+      color: #fff9eb;
+    }
+
+    .candidate-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .candidate-btn {
+      background: #fbf4e6;
+      border: 1.5px solid #9d7e54;
+      border-radius: 8px;
+      padding: 9px 8px;
+      min-height: 44px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .candidate-btn:hover:not(:disabled) {
+      background: #fff8e8;
+      border-color: #c58d1c;
+    }
+
+    .candidate-btn.selected {
+      background: rgba(229, 179, 67, 0.28);
+      border-color: #b57b12;
+      box-shadow: inset 0 0 0 1px #b57b12;
+    }
+
+    .candidate-btn.correct {
+      background: rgba(47, 125, 87, 0.22);
+      border-color: var(--emerald);
+      color: #16472f;
+    }
+
+    .candidate-btn.wrong {
+      background: rgba(168, 58, 50, 0.16);
+      border-color: var(--crimson);
+      color: #6e1c16;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .hint-box {
+      background: rgba(27, 58, 75, 0.09);
+      border-left: 3px solid var(--teal);
+      border-radius: 4px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--ink);
+    }
+
+    /* Progress tree strip */
+    .tree-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tree-node {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(97, 75, 56, 0.12);
+      color: var(--ink-muted);
+      border: 1px solid transparent;
+    }
+
+    .tree-node.active {
+      border-color: var(--sea);
+      color: var(--sea);
+      font-weight: 700;
+    }
+
+    .tree-node.done {
+      background: rgba(229, 179, 67, 0.3);
+      border-color: #b57b12;
+      color: #5c3a04;
+      font-weight: 700;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(17, 35, 46, 0.42), rgba(11, 22, 29, 0.72));
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 520px;
+      width: 100%;
+      background: linear-gradient(180deg, rgba(249, 241, 223, 0.97), rgba(235, 220, 190, 0.97));
+      border: 2.5px solid #9a7438;
+      border-radius: 14px;
+      padding: 26px 28px 24px;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 4px rgba(154, 116, 56, 0.16);
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #7c4d0f;
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      margin: 0 0 8px;
+      font-size: clamp(32px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.08;
+      color: var(--ink);
+    }
+
+    .title-desc {
+      margin: 0 auto 18px;
+      max-width: 420px;
+      font-size: 15.5px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(255, 250, 240, 0.75);
+      border: 1px solid rgba(138, 106, 63, 0.35);
+      border-radius: 8px;
+      padding: 8px 9px;
+    }
+
+    .pillar-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+
+    .pillar-text {
+      font-size: 12.5px;
+      line-height: 1.3;
+      color: var(--ink);
+      margin-top: 2px;
+    }
+
+    /* Modals (Guide / Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(12, 22, 30, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      max-width: 480px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #faf2e1, #ebdcb9);
+      border: 2px solid #9a7438;
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-card h2 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      color: var(--ink);
+    }
+
+    .modal-card p, .modal-card li {
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    .modal-card ul {
+      padding-left: 18px;
+      margin: 8px 0 16px;
+    }
+
+    .victory-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .stat-box {
+      background: rgba(255, 251, 242, 0.85);
+      border: 1px solid rgba(138, 106, 63, 0.4);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: #7c4d0f;
+    }
+
+    .stat-lbl {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Compact mobile landscape adjustments (e.g. 844x390) */
+    @media (max-height: 460px), (max-width: 900px) {
+      #ui-root {
+        padding: 8px 10px;
+      }
+      #top-bar {
+        margin-bottom: 6px;
+      }
+      .hud-plate {
+        padding: 4px 9px;
+      }
+      .era-tag {
+        font-size: 13px;
+      }
+      #folio-panel {
+        width: 270px;
+        max-width: 44vw;
+      }
+      .folio-header {
+        padding: 7px 10px 6px;
+      }
+      .folio-title {
+        font-size: 16px;
+      }
+      .folio-body {
+        padding: 7px 10px 8px;
+        gap: 7px;
+      }
+      .title-card {
+        padding: 16px 18px;
+      }
+      .title-pillars {
+        display: none;
+      }
+      .dialect-row {
+        padding: 5px 8px;
+      }
+      .candidate-btn {
+        min-height: 38px;
+        padding: 6px;
+      }
+      .btn-primary {
+        min-height: 40px;
+        padding: 8px 12px;
+      }
+      #map-toast {
+        max-width: calc(100% - 290px);
+        font-size: 12.5px;
+        padding: 7px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Historical Linguistics Expedition</div>
+      <h1 class="title-heading">Sound-Shift Atlas</h1>
+      <p class="title-desc">
+        Watch one ancestral tongue branch across mountains and seas, spot borrowed trade loanwords, and reconstruct lost proto-roots.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <div class="pillar-num">01 · SHIFT</div>
+          <div class="pillar-text">Apply systematic sound laws to migrating dialects.</div>
+        </div>
+        <div class="pillar">
+          <div class="pillar-num">02 · DETECT</div>
+          <div class="pillar-text">Spot trade loanwords that break regional rules.</div>
+        </div>
+        <div class="pillar">
+          <div class="pillar-num">03 · LINK</div>
+          <div class="pillar-text">Reconstruct proto-roots to weave golden cognate threads.</div>
+        </div>
+      </div>
+      <button id="btn-start" class="btn-primary pointer-auto" disabled>Loading Atlas…</button>
+    </div>
+  </div>
+
+  <!-- In-Game Diegetic HUD -->
+  <div id="ui-root" class="hidden">
+    <div id="top-bar">
+      <div class="hud-cluster">
+        <div class="hud-plate pointer-auto">
+          <span id="hud-era" class="era-tag">Era I · The First Split</span>
+          <span id="hud-phase" class="phase-pill">Evolution</span>
+        </div>
+        <div class="hud-plate pointer-auto">
+          <span id="hud-score" class="score-val">0 PTS</span>
+          <span style="opacity:0.4">|</span>
+          <span id="hud-solved" class="score-val">0/10 Roots</span>
+        </div>
+      </div>
+      <div class="hud-cluster">
+        <button id="btn-guide" class="icon-btn" title="How to Play">? Guide</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio">♪ Sound</button>
+      </div>
+    </div>
+
+    <div id="main-row">
+      <div id="map-toast"></div>
+      <aside id="folio-panel" class="pointer-auto">
+        <div class="folio-header">
+          <div id="folio-kicker" class="folio-kicker">Scholar's Folio</div>
+          <h2 id="folio-title" class="folio-title">Ancestral Divergence</h2>
+        </div>
+        <div id="folio-body" class="folio-body"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>Field Guide: Sound-Shift Atlas</h2>
+      <p>Languages split when mountains and seas separate communities. Over generations, each branch applies regular <strong>sound-shift laws</strong>—until neighborly <strong>trade borrowing</strong> sneaks in a word that breaks the pattern.</p>
+      <ul>
+        <li><strong>Phase 1 (Evolution):</strong> Click each regional Sound-Shift Rule Card to watch ancestral words mutate across the atlas, then observe trade ships carrying borrowed words across borders.</li>
+        <li><strong>Phase 2 (Reconstruction):</strong> Inspect the 4 modern dialects. Click the region (on the map or in the folio) whose word <em>violates</em> its own regional shift law to flag the <strong>Loanword</strong>, then reverse the true cognates' shifts to reconstruct the original <strong>Proto-Root</strong>.</li>
+        <li><strong>Golden Threads:</strong> Each accurate reconstruction weaves glowing golden cognate threads across the map and illuminates the language-family tree.</li>
+      </ul>
+      <button id="btn-close-guide" class="btn-primary">Return to Atlas</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <div class="title-kicker">Grand Etymology Complete</div>
+      <h2>The Ancestral Tree Illuminated</h2>
+      <p id="victory-summary">You traced every systematic sound law, uncovered hidden trade borrowings, and linked all ancestral roots across the atlas.</p>
+      <div class="victory-stats">
+        <div class="stat-box">
+          <div id="stat-score" class="stat-num">0</div>
+          <div class="stat-lbl">Total Score</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-roots" class="stat-num">10/10</div>
+          <div class="stat-lbl">Roots Linked</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-accuracy" class="stat-num">100%</div>
+          <div class="stat-lbl">Accuracy</div>
+        </div>
+      </div>
+      <div class="action-row" style="justify-content:center;">
+        <button id="btn-replay" class="btn-primary">New Expedition</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

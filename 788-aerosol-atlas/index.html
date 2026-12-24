@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Aerosol Atlas — The Invisible Global Fertilizer</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #050a1a;
+      color: #e2e8f0;
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Full-viewport safe-zone HUD overlay */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Top Telemetry Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(7, 15, 34, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      padding: 7px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 96px;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .metric-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.18s ease-out;
+    }
+
+    .bar-eq { background: linear-gradient(90deg, #fbbf24, #34d399); }
+    .bar-bio { background: linear-gradient(90deg, #10b981, #5eead4); }
+    .bar-aqi { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+    .bar-aqi.danger { background: linear-gradient(90deg, #f43f5e, #fb923c); }
+    .bar-bio.danger { background: linear-gradient(90deg, #f43f5e, #fbbf24); }
+
+    .cycle-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .cycle-badge {
+      color: #fde047;
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+    }
+
+    .energy-badge {
+      color: #fbbf24;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .score-badge {
+      color: #e2e8f0;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Satellite Thermal Legend */
+    .thermal-legend {
+      width: fit-content;
+      margin-left: auto;
+      margin-top: 8px;
+      display: none;
+      gap: 12px;
+      align-items: center;
+      background: rgba(6, 20, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: #bae6fd;
+      letter-spacing: 0.04em;
+    }
+
+    .thermal-legend.visible {
+      display: flex;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    /* Bottom Dock & Hint */
+    .bottom-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hint-pill {
+      background: rgba(7, 15, 34, 0.82);
+      border: 1px solid rgba(255, 211, 107, 0.3);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      color: #fef3c7;
+      text-align: center;
+      max-width: min(680px, 94vw);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(7, 15, 34, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 14px;
+      padding: 6px 10px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .dock-btn {
+      min-height: 38px;
+      min-width: 44px;
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 29, 58, 0.85);
+      color: #e2e8f0;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .dock-btn:hover {
+      background: rgba(30, 52, 96, 0.95);
+      border-color: rgba(255, 214, 107, 0.65);
+    }
+
+    .dock-btn:active {
+      transform: scale(0.96);
+    }
+
+    .dock-btn.active {
+      background: rgba(14, 116, 144, 0.55);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+
+    .dock-btn.danger {
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #fda4af;
+    }
+
+    .dock-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .node-counter {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #fde68a;
+      padding: 0 6px;
+    }
+
+    /* Title & End Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(5, 10, 26, 0.25) 0%, rgba(5, 10, 26, 0.72) 100%);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: min(500px, 94vw);
+      background: rgba(7, 15, 35, 0.86);
+      border: 1px solid rgba(255, 211, 107, 0.38);
+      border-radius: 20px;
+      padding: 26px 28px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.68), 0 0 36px rgba(255, 200, 87, 0.12);
+    }
+
+    .eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-size: clamp(32px, 5.2vw, 48px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      line-height: 1.05;
+      background: linear-gradient(135deg, #fef08a 0%, #fbbf24 52%, #5eead4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    .pill-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .info-chip {
+      background: rgba(15, 29, 58, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 10px;
+      padding: 9px 8px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: #e2e8f0;
+    }
+
+    .info-chip strong {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+
+    .chip-gold strong { color: #fde047; }
+    .chip-teal strong { color: #5eead4; }
+    .chip-cyan strong { color: #7dd3fc; }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(254, 240, 138, 0.7);
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 55%, #34d399 100%);
+      color: #050a1a;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(251, 191, 36, 0.35);
+      transition: transform 0.12s, box-shadow 0.15s;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 28px rgba(251, 191, 36, 0.5);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 16px 0 20px;
+      text-align: left;
+    }
+
+    .stat-box {
+      background: rgba(15, 29, 58, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .stat-box span:last-child {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      color: #fde047;
+    }
+
+    .best-score-line {
+      margin-top: 10px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Compact phone landscape tuning */
+    @media (max-height: 460px), (max-width: 860px) {
+      #hud-layer {
+        padding: 8px 10px;
+      }
+      .hud-group {
+        padding: 5px 9px;
+        gap: 6px;
+      }
+      .metric {
+        min-width: 78px;
+      }
+      .hint-pill {
+        font-size: 11px;
+        padding: 4px 10px;
+      }
+      .dock-btn {
+        min-height: 40px;
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+      .card {
+        padding: 18px 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Aerosol Atlas Planetary Map"></canvas>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" class="hidden">
+    <div>
+      <div class="top-bar">
+        <div class="hud-group">
+          <div class="metric">
+            <div class="metric-row">
+              <span>Equilibrium</span>
+              <span id="val-eq" class="metric-val">0%</span>
+            </div>
+            <div class="bar-track"><div id="bar-eq" class="bar-fill bar-eq" style="width:0%"></div></div>
+          </div>
+          <div class="metric">
+            <div class="metric-row">
+              <span>Biosphere</span>
+              <span id="val-bio" class="metric-val">72%</span>
+            </div>
+            <div class="bar-track"><div id="bar-bio" class="bar-fill bar-bio" style="width:72%"></div></div>
+          </div>
+          <div class="metric">
+            <div class="metric-row">
+              <span>Air Quality</span>
+              <span id="val-aqi" class="metric-val">94%</span>
+            </div>
+            <div class="bar-track"><div id="bar-aqi" class="bar-fill bar-aqi" style="width:94%"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-group cycle-pill">
+          <span id="val-cycle" class="cycle-badge">CYCLE 1/4</span>
+          <span id="val-energy" class="energy-badge">⚡ 55</span>
+          <span id="val-score" class="score-badge">0 PTS</span>
+        </div>
+      </div>
+
+      <div id="thermal-legend" class="thermal-legend">
+        <span><i class="legend-dot" style="background:#fb923c"></i>Warm Ocean (Algal Bloom)</span>
+        <span><i class="legend-dot" style="background:#67e8f9"></i>Dust Albedo Cooling</span>
+        <span><i class="legend-dot" style="background:#ef4444"></i>Volcanic Heat Trap</span>
+      </div>
+    </div>
+
+    <div class="bottom-stack">
+      <div id="hint-pill" class="hint-pill">Drag anywhere to place &amp; aim a Wind Node — guide golden dust to the Amazon &amp; Warm Gyre.</div>
+      <div class="dock">
+        <span id="val-nodes" class="node-counter">NODES 1/8</span>
+        <button id="btn-thermal" class="dock-btn" type="button">THERMAL [T]</button>
+        <button id="btn-speed" class="dock-btn" type="button">1X</button>
+        <button id="btn-pause" class="dock-btn" type="button">PAUSE</button>
+        <button id="btn-del-node" class="dock-btn danger" type="button" disabled>DEL NODE</button>
+        <button id="btn-mute" class="dock-btn" type="button">AUDIO ON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay over Live Animated Globe -->
+  <div id="title-overlay" class="overlay">
+    <div class="card">
+      <div class="eyebrow">Planetary Aerosol Observatory</div>
+      <h1 class="title-heading">AEROSOL ATLAS</h1>
+      <p class="subtitle">
+        Guide Saharan phosphorus to the Amazon, seed rainclouds, spark ocean algal blooms, and shield cities from PM2.5 &amp; volcanic ash.
+      </p>
+      <div class="pill-grid">
+        <div class="info-chip chip-gold">
+          <strong>WIND NODES</strong>
+          Drag on map to bend golden dust streams
+        </div>
+        <div class="info-chip chip-teal">
+          <strong>BLOOM &amp; RAIN</strong>
+          Iron hits warm oceans; dust seeds clouds
+        </div>
+        <div class="info-chip chip-cyan">
+          <strong>CITY FILTERS</strong>
+          Tap cities to scrub PM2.5 &amp; disperse ash
+        </div>
+      </div>
+      <button id="btn-start" class="primary-btn" type="button">Launch Atlas</button>
+      <div id="title-best" class="best-score-line"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Summary Modal -->
+  <div id="end-overlay" class="overlay hidden">
+    <div class="card">
+      <div id="end-eyebrow" class="eyebrow">Mission Telemetry</div>
+      <h2 id="end-title" class="title-heading">EQUILIBRIUM REACHED</h2>
+      <p id="end-reason" class="subtitle"></p>
+      <div class="stats-grid">
+        <div class="stat-box"><span>Final Score</span><span id="stat-score">0</span></div>
+        <div class="stat-box"><span>Best Score</span><span id="stat-best">0</span></div>
+        <div class="stat-box"><span>Amazon Fertilized</span><span id="stat-amazon">0</span></div>
+        <div class="stat-box"><span>Algal Blooms</span><span id="stat-blooms">0</span></div>
+        <div class="stat-box"><span>Clouds Seeded</span><span id="stat-clouds">0</span></div>
+        <div class="stat-box"><span>Ash Dispersed</span><span id="stat-ash">0</span></div>
+      </div>
+      <button id="btn-restart" class="primary-btn" type="button">Run New Cycle</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

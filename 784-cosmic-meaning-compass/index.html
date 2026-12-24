@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Cosmic Meaning Compass</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --indigo-deep: #0f172a;
+      --indigo-mid: #1e1b4b;
+      --amber: #f59e0b;
+      --rose: #fb7185;
+      --gold: #fde68a;
+      --cream: #fefce8;
+      --slate-soft: #cbd5e1;
+      --panel-bg: rgba(15, 23, 42, 0.78);
+      --panel-border: rgba(253, 230, 138, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--indigo-deep);
+      color: var(--cream);
+      font-family: 'Varela Round', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #cosmos-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 13px;
+      color: var(--cream);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-pill strong {
+      color: var(--gold);
+      font-weight: 400;
+    }
+
+    .clarity-meter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .clarity-bar {
+      width: 74px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+    }
+
+    #hud-clarity-fill {
+      height: 100%;
+      width: 12%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--rose), var(--amber), var(--gold));
+      transition: width 0.35s ease;
+    }
+
+    #mute-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      color: var(--gold);
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(10px);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    #mute-btn:hover, #mute-btn:focus-visible {
+      border-color: var(--gold);
+      transform: scale(1.05);
+      outline: none;
+    }
+
+    /* Starlight Insight Toast */
+    #starlight-toast {
+      position: absolute;
+      top: max(64px, calc(env(safe-area-inset-top) + 56px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      max-width: min(460px, calc(100vw - 32px));
+      padding: 10px 18px;
+      border-radius: 16px;
+      background: rgba(30, 27, 75, 0.92);
+      border: 1px solid rgba(253, 230, 138, 0.55);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      z-index: 14;
+    }
+
+    #starlight-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #starlight-toast-title {
+      font-size: 13px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    #starlight-toast-body {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      color: var(--cream);
+      line-height: 1.35;
+    }
+
+    /* Bottom Perspective Dock */
+    #bottom-dock {
+      position: absolute;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(740px, calc(100vw - 24px));
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 22px;
+      padding: 14px 18px 14px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+      z-index: 12;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dock-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #dilemma-category {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--rose);
+      background: rgba(251, 113, 133, 0.14);
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    #dilemma-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 19px;
+      color: var(--cream);
+    }
+
+    #horizon-badge {
+      font-size: 12px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: var(--slate-soft);
+      transition: all 0.25s ease;
+    }
+
+    #horizon-badge.is-resonant {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.28);
+    }
+
+    #thought-text {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      line-height: 1.42;
+      color: #f8fafc;
+      min-height: 44px;
+    }
+
+    /* Slider + Resonant Marker */
+    .slider-wrap {
+      position: relative;
+      padding: 4px 0 2px;
+    }
+
+    #resonant-marker {
+      position: absolute;
+      top: 0;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px var(--amber);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    #zoom-slider {
+      width: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(251, 113, 133, 0.7), rgba(129, 140, 248, 0.55), rgba(245, 158, 11, 0.85), rgba(253, 230, 138, 0.95));
+      outline: none;
+      cursor: pointer;
+    }
+
+    #zoom-slider::-webkit-slider-thumb {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--cream);
+      border: 3px solid var(--amber);
+      box-shadow: 0 0 14px rgba(253, 230, 138, 0.75);
+      cursor: pointer;
+    }
+
+    #zoom-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--cream);
+      border: 3px solid var(--amber);
+      box-shadow: 0 0 14px rgba(253, 230, 138, 0.75);
+      cursor: pointer;
+    }
+
+    .lens-pills {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .lens-pill {
+      min-height: 36px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 27, 75, 0.55);
+      color: var(--slate-soft);
+      font-family: 'Varela Round', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .lens-pill.active {
+      border-color: var(--gold);
+      background: rgba(245, 158, 11, 0.22);
+      color: var(--gold);
+    }
+
+    #zoom-hint {
+      font-size: 12px;
+      color: rgba(253, 230, 138, 0.78);
+      text-align: center;
+    }
+
+    /* Reframe Choices */
+    #reframe-area {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .reframe-btn {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(253, 230, 138, 0.42);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(30, 27, 75, 0.78));
+      color: var(--cream);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 44px;
+    }
+
+    .reframe-btn.kindness {
+      border-color: rgba(251, 113, 133, 0.48);
+      background: linear-gradient(135deg, rgba(251, 113, 133, 0.16), rgba(30, 27, 75, 0.78));
+    }
+
+    .reframe-btn:hover, .reframe-btn:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--gold);
+      outline: none;
+    }
+
+    .reframe-tag {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gold);
+    }
+
+    .reframe-btn.kindness .reframe-tag {
+      color: #fda4af;
+    }
+
+    .reframe-copy {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13.5px;
+      line-height: 1.32;
+      color: #f8fafc;
+    }
+
+    /* Resolved Confirmation Bar */
+    #resolved-area {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(253, 230, 138, 0.12));
+      border: 1px solid rgba(253, 230, 138, 0.55);
+    }
+
+    #resolved-memory-text {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14.5px;
+      color: var(--cream);
+      line-height: 1.35;
+    }
+
+    /* Primary Sunrise CTA */
+    .primary-btn {
+      min-height: 44px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 230, 138, 0.85);
+      background: linear-gradient(135deg, var(--amber), var(--rose));
+      color: #0f172a;
+      font-family: 'Varela Round', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 6px 22px rgba(245, 158, 11, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      transform: translateY(-1px) scale(1.02);
+      box-shadow: 0 8px 28px rgba(253, 230, 138, 0.48);
+      outline: none;
+    }
+
+    /* Title & Completion Overlays */
+    .center-overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      z-index: 20;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.32), rgba(9, 14, 31, 0.72));
+    }
+
+    .overlay-card {
+      width: min(560px, 100%);
+      max-height: calc(100dvh - 36px);
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(253, 230, 138, 0.36);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-radius: 26px;
+      padding: 28px 28px 24px;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+
+    .overlay-card h1, .overlay-card h2 {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.12;
+      background: linear-gradient(120deg, #fefce8, #fde68a, #fb7185);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .overlay-lead {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16.5px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      max-width: 460px;
+    }
+
+    #title-meta {
+      font-size: 12.5px;
+      color: rgba(253, 230, 138, 0.82);
+    }
+
+    #complete-archetype {
+      font-size: 14px;
+      color: var(--gold);
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(253, 230, 138, 0.4);
+      padding: 5px 14px;
+      border-radius: 999px;
+    }
+
+    #complete-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-chip {
+      background: rgba(30, 27, 75, 0.68);
+      border: 1px solid rgba(253, 230, 138, 0.22);
+      border-radius: 14px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--slate-soft);
+    }
+
+    .stat-chip strong {
+      font-size: 20px;
+      color: var(--gold);
+      font-weight: 400;
+    }
+
+    #complete-list {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .memory-item {
+      background: rgba(30, 27, 75, 0.56);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 9px 12px;
+    }
+
+    .memory-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+
+    .memory-cat {
+      font-size: 11px;
+      color: var(--slate-soft);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .memory-tone {
+      font-size: 11px;
+      padding: 1px 8px;
+      border-radius: 999px;
+    }
+
+    .tone-curiosity {
+      background: rgba(245, 158, 11, 0.2);
+      color: var(--gold);
+    }
+
+    .tone-kindness {
+      background: rgba(251, 113, 133, 0.2);
+      color: #fda4af;
+    }
+
+    .memory-quote {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13.5px;
+      color: var(--cream);
+      line-height: 1.35;
+    }
+
+    /* Compact Phone Portrait */
+    @media (max-width: 600px) {
+      #hud-top {
+        padding: 10px 10px 6px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .clarity-bar {
+        width: 46px;
+      }
+      #bottom-dock {
+        padding: 11px 12px;
+        gap: 8px;
+        border-radius: 18px;
+      }
+      #dilemma-title {
+        font-size: 16px;
+      }
+      #thought-text {
+        font-size: 14.5px;
+        min-height: 38px;
+      }
+      #reframe-area {
+        grid-template-columns: 1fr;
+        gap: 7px;
+      }
+      #resolved-area {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+      }
+    }
+
+    /* Short Landscape Phone (e.g. 844x390) */
+    @media (max-height: 440px) {
+      #hud-top {
+        padding: 6px 12px 4px;
+      }
+      .hud-pill {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+      #mute-btn {
+        width: 38px;
+        height: 38px;
+      }
+      #bottom-dock {
+        bottom: 6px;
+        padding: 8px 14px;
+        gap: 6px;
+        border-radius: 16px;
+      }
+      #dilemma-title {
+        font-size: 15px;
+      }
+      #thought-text {
+        font-size: 13.5px;
+        min-height: 22px;
+      }
+      .lens-pill {
+        min-height: 30px;
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .reframe-btn {
+        padding: 7px 10px;
+      }
+      .reframe-copy {
+        font-size: 12px;
+      }
+      .overlay-card {
+        padding: 16px 20px;
+        gap: 9px;
+      }
+      .overlay-card h1, .overlay-card h2 {
+        font-size: 26px;
+      }
+      .overlay-lead {
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="cosmos-canvas" aria-label="Cosmic Meaning Compass Observatory"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud-top" class="hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span id="hud-dilemma-counter">Dilemma 1 / 5</span>
+        </div>
+        <div class="hud-pill">
+          <span>Serenity</span>
+          <strong id="hud-score-value">0</strong>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill clarity-meter">
+          <span>Clarity</span>
+          <div class="clarity-bar"><div id="hud-clarity-fill"></div></div>
+          <strong id="hud-clarity-pct">12%</strong>
+        </div>
+        <button id="mute-btn" type="button" aria-label="Toggle Sound" title="Mute Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Floating Starlight Drift Reflection Toast -->
+    <div id="starlight-toast" role="status" aria-live="polite">
+      <div id="starlight-toast-title"></div>
+      <div id="starlight-toast-body"></div>
+    </div>
+
+    <!-- Bottom Perspective-Zoom Calibration Dock -->
+    <section id="bottom-dock" class="hidden" aria-label="Perspective Zoom Controls">
+      <div class="dock-header">
+        <div class="dock-title-wrap">
+          <span id="dilemma-category">Fear of Failure</span>
+          <span id="dilemma-title">The Stumbled Pitch</span>
+        </div>
+        <span id="horizon-badge">Today's Embarrassment</span>
+      </div>
+
+      <p id="thought-text"></p>
+
+      <div class="slider-wrap">
+        <div id="resonant-marker" title="Resonant Clarity Horizon"></div>
+        <input id="zoom-slider" type="range" min="0" max="100" value="6" aria-label="Perspective Zoom Lens">
+      </div>
+
+      <div class="lens-pills">
+        <button class="lens-pill active" type="button" data-lens-index="0">Today</button>
+        <button class="lens-pill" type="button" data-lens-index="1">1 Year</button>
+        <button class="lens-pill" type="button" data-lens-index="2">10 Years</button>
+        <button class="lens-pill" type="button" data-lens-index="3">100 Years</button>
+      </div>
+
+      <div id="zoom-hint">Zoom out with the slider, scroll wheel, or arrow keys to unlock clarity</div>
+
+      <div id="reframe-area" class="hidden">
+        <button id="reframe-curiosity-btn" class="reframe-btn curiosity" type="button">
+          <span class="reframe-tag">✦ Rewrite with Curiosity</span>
+          <span id="reframe-curiosity-preview" class="reframe-copy"></span>
+        </button>
+        <button id="reframe-kindness-btn" class="reframe-btn kindness" type="button">
+          <span class="reframe-tag">☀ Rewrite with Kindness</span>
+          <span id="reframe-kindness-preview" class="reframe-copy"></span>
+        </button>
+      </div>
+
+      <div id="resolved-area" class="hidden">
+        <p id="resolved-memory-text"></p>
+        <button id="next-dilemma-btn" class="primary-btn" type="button">Next Dilemma →</button>
+      </div>
+    </section>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay" class="center-overlay">
+      <div class="overlay-card">
+        <span class="eyebrow">Optimistic Nihilism · Perspective Navigator</span>
+        <h1>Cosmic Meaning Compass</h1>
+        <p class="overlay-lead">
+          In a 13.8-billion-year universe, today’s small stumbles shrink when you zoom out—leaving
+          room for music, friendship, curiosity, and kindness.
+        </p>
+        <p id="title-meta" class="hidden"></p>
+        <button id="start-btn" class="primary-btn" type="button">Begin Journey</button>
+      </div>
+    </div>
+
+    <!-- Meaning Compass Complete Overlay -->
+    <div id="complete-overlay" class="center-overlay hidden">
+      <div class="overlay-card">
+        <span class="eyebrow">100-Year Cosmic Horizon Reached</span>
+        <h2>Meaning Compass Complete</h2>
+        <div id="complete-archetype">Compass Bearing: Balanced Stargazer</div>
+        <div id="complete-stats"></div>
+        <div id="complete-list"></div>
+        <button id="replay-btn" class="primary-btn" type="button">Begin New Reflection</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

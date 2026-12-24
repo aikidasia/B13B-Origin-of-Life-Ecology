@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>The Trust Multiplier</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy-deep: #070d24;
+      --navy-panel: rgba(11, 20, 48, 0.86);
+      --navy-card: rgba(18, 32, 74, 0.88);
+      --border-glow: rgba(56, 189, 248, 0.35);
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --coral: #fb7185;
+      --violet: #a78bfa;
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+      --font-ui: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--navy-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* HUD Layer */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      gap: 10px;
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .stat-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--navy-panel);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 14px;
+      padding: 7px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      padding-right: 12px;
+      border-right: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .stat-pill:last-child {
+      padding-right: 0;
+      border-right: none;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      line-height: 1.1;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.25;
+    }
+
+    .stat-value.accent-cyan { color: var(--cyan); }
+    .stat-value.accent-amber { color: var(--amber); }
+    .stat-value.accent-emerald { color: var(--emerald); }
+    .stat-value.accent-coral { color: var(--coral); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border-glow);
+      background: var(--navy-panel);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      backdrop-filter: blur(8px);
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.18);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Main Middle Area: Left Chart + Right Diplomacy Panel */
+    #hud-middle {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Left Panel: Prosperity Curve + Ascension */
+    #left-panel {
+      width: 276px;
+      max-width: 30vw;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-self: flex-end;
+    }
+
+    .glass-card {
+      background: var(--navy-panel);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 16px;
+      padding: 11px 13px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .chart-legend {
+      display: flex;
+      gap: 8px;
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    #prosperity-chart {
+      width: 100%;
+      height: 116px;
+      display: block;
+      border-radius: 8px;
+      background: rgba(7, 13, 36, 0.65);
+    }
+
+    .ascension-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .milestone-chip {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      background: rgba(7, 13, 36, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      text-align: center;
+      transition: border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .milestone-chip.unlocked {
+      border-color: var(--amber);
+      background: rgba(251, 191, 36, 0.16);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.25);
+    }
+
+    .milestone-chip .m-name {
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-main);
+    }
+
+    .milestone-chip .m-req {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-dim);
+    }
+
+    .milestone-chip.unlocked .m-req {
+      color: var(--amber);
+    }
+
+    /* Right Panel: Diplomacy Action Table */
+    #right-panel {
+      width: 306px;
+      max-width: 34vw;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-self: flex-end;
+    }
+
+    .region-tabs {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .region-tab {
+      flex: 1 1 auto;
+      min-width: 48px;
+      padding: 5px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(7, 13, 36, 0.72);
+      color: var(--text-dim);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.14s ease;
+    }
+
+    .region-tab.active {
+      color: var(--navy-deep);
+      background: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    .region-tab.disgruntled {
+      border-color: var(--coral);
+    }
+
+    .region-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .region-name {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .trust-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .trust-disgruntled { background: rgba(251, 113, 133, 0.22); color: #fda4af; border: 1px solid var(--coral); }
+    .trust-wary { background: rgba(251, 191, 36, 0.2); color: #fde68a; border: 1px solid var(--amber); }
+    .trust-cooperative { background: rgba(34, 211, 238, 0.2); color: #a5f3fc; border: 1px solid var(--cyan); }
+    .trust-allied { background: rgba(52, 211, 153, 0.24); color: #a7f3d0; border: 1px solid var(--emerald); }
+
+    .region-specialty {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 7px;
+      line-height: 1.25;
+    }
+
+    .budget-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(7, 13, 36, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      margin-bottom: 8px;
+    }
+
+    .budget-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+    }
+
+    .budget-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 11px;
+      border: 1.5px solid rgba(148, 163, 184, 0.3);
+      background: var(--navy-card);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      text-align: left;
+      min-height: 54px;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: rgba(30, 52, 108, 0.95);
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .action-btn.btn-water { border-color: rgba(34, 211, 238, 0.55); }
+    .action-btn.btn-medicine { border-color: rgba(52, 211, 153, 0.55); }
+    .action-btn.btn-education { border-color: rgba(251, 191, 36, 0.6); }
+    .action-btn.btn-hoard { border-color: rgba(251, 113, 133, 0.6); background: rgba(66, 20, 38, 0.72); }
+
+    .action-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .action-title {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .action-cost {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--amber);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .action-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+      line-height: 1.15;
+    }
+
+    .tier-pips {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .tier-pip {
+      width: 14px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(148, 163, 184, 0.28);
+    }
+
+    .tier-pip.filled-water { background: var(--cyan); }
+    .tier-pip.filled-medicine { background: var(--emerald); }
+    .tier-pip.filled-education { background: var(--amber); }
+
+    #commit-btn {
+      width: 100%;
+      min-height: 46px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 55%, #8b5cf6 100%);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(6, 182, 212, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    #commit-btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 26px rgba(6, 182, 212, 0.55);
+    }
+
+    #commit-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Round Summary Toast & First-Round Guide */
+    #center-toast-stack {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: min(500px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+
+    .toast-banner {
+      pointer-events: auto;
+      width: 100%;
+      background: rgba(11, 20, 48, 0.94);
+      border: 1.5px solid var(--cyan);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      line-height: 1.35;
+      animation: fadeSlideDown 0.22s ease;
+    }
+
+    .toast-banner.event-positive { border-color: var(--emerald); }
+    .toast-banner.event-warning { border-color: var(--coral); }
+    .toast-banner.event-ascend { border-color: var(--amber); background: rgba(30, 24, 58, 0.95); }
+
+    .toast-close {
+      background: rgba(255, 255, 255, 0.12);
+      border: none;
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+      min-height: 32px;
+    }
+
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Fullscreen Overlays (Title, Help, Game Over) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(7, 13, 36, 0.42) 0%, rgba(7, 13, 36, 0.84) 100%);
+      pointer-events: auto;
+    }
+
+    #title-overlay {
+      background: radial-gradient(circle at center, rgba(7, 13, 36, 0.15) 0%, rgba(7, 13, 36, 0.72) 100%);
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 24px 44px;
+      text-align: center;
+    }
+
+    .title-hero {
+      max-width: 640px;
+      background: rgba(7, 13, 36, 0.72);
+      border: 1.5px solid rgba(56, 189, 248, 0.4);
+      border-radius: 22px;
+      padding: 22px 28px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 700;
+      line-height: 1.05;
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 50%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .title-sub {
+      font-size: clamp(14px, 2vw, 17px);
+      color: #e2e8f0;
+      line-height: 1.4;
+    }
+
+    .primary-cta {
+      min-width: 220px;
+      min-height: 54px;
+      padding: 14px 36px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #22d3ee 0%, #34d399 100%);
+      color: #041024;
+      font-family: var(--font-ui);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(34, 211, 238, 0.45);
+      transition: transform 0.14s ease, box-shadow 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 14px 36px rgba(52, 211, 153, 0.55);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .modal-card {
+      width: min(540px, 100%);
+      max-height: calc(100dvh - 40px);
+      overflow-y: auto;
+      background: rgba(11, 20, 48, 0.96);
+      border: 2px solid var(--cyan);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-card h2 {
+      font-size: 26px;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+
+    .modal-card p {
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .summary-box {
+      background: rgba(7, 13, 36, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .summary-box .s-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .summary-box .s-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .help-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0 16px;
+      font-size: 14px;
+      color: #e2e8f0;
+    }
+
+    .help-list li strong {
+      color: var(--cyan);
+    }
+
+    /* Compact / Mobile Landscape (844x390) & Narrow Editor Pane (~820px) */
+    @media (max-width: 900px) {
+      #left-panel { width: 220px; }
+      #right-panel { width: 258px; }
+      #prosperity-chart { height: 84px; }
+      .stat-value { font-size: 14px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root { padding: 8px 10px; gap: 6px; }
+      .stat-strip { padding: 5px 10px; gap: 6px; }
+      .stat-pill { padding-right: 8px; }
+      .stat-label { font-size: 9px; }
+      .stat-value { font-size: 13px; }
+      .icon-btn { width: 38px; height: 38px; }
+      #left-panel { width: 204px; gap: 5px; }
+      #right-panel { width: 256px; gap: 5px; }
+      .glass-card { padding: 8px 10px; border-radius: 12px; }
+      #prosperity-chart { height: 70px; }
+      .region-tabs { flex-wrap: nowrap; gap: 3px; }
+      .region-tab { min-width: 0; padding: 4px 2px; font-size: 10px; }
+      .region-specialty { display: none; }
+      .action-btn { min-height: 44px; padding: 5px 7px; }
+      .action-title { font-size: 11px; }
+      .action-cost { font-size: 10px; }
+      .action-sub { display: none; }
+      #commit-btn { min-height: 40px; font-size: 13px; }
+      #center-toast-stack {
+        top: 52px;
+        left: 34%;
+        width: min(330px, calc(100vw - 300px));
+      }
+      .toast-banner { padding: 6px 10px; font-size: 11px; }
+      #title-overlay { padding: 18px 16px 22px; }
+      .title-hero { padding: 14px 20px; }
+    }
+
+    @media (max-width: 640px) and (orientation: portrait) {
+      #hud-middle { flex-direction: column; justify-content: flex-end; align-items: stretch; }
+      #left-panel { width: 100%; max-width: 100%; }
+      #right-panel { width: 100%; max-width: 100%; }
+      #prosperity-chart { height: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live HUD Overlay -->
+  <div id="hud-root" class="hidden">
+    <div id="top-bar">
+      <div class="stat-strip hud-interactive">
+        <div class="stat-pill">
+          <span class="stat-label">Round</span>
+          <span id="hud-round" class="stat-value">1 / 12</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Global Multiplier</span>
+          <span id="hud-multiplier" class="stat-value accent-cyan">1.00×</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Your Prosperity</span>
+          <span id="hud-prosperity" class="stat-value accent-amber">100</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Global Trust</span>
+          <span id="hud-trust" class="stat-value accent-emerald">50%</span>
+        </div>
+      </div>
+
+      <div class="top-actions hud-interactive">
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+        <button id="btn-help" class="icon-btn" title="How to Play" aria-label="How to Play">?</button>
+      </div>
+    </div>
+
+    <div id="hud-middle">
+      <!-- Left: Shared-Prosperity Curve & Interstellar Ascension -->
+      <div id="left-panel" class="hud-interactive">
+        <div class="glass-card">
+          <div class="card-header">
+            <span class="card-title">Shared-Prosperity Curve</span>
+            <div class="chart-legend">
+              <span><i class="legend-dot" style="background:#22d3ee"></i>You</span>
+              <span><i class="legend-dot" style="background:#fb7185"></i>Hoard</span>
+            </div>
+          </div>
+          <canvas id="prosperity-chart" width="260" height="116"></canvas>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-header" style="margin-bottom:2px;">
+            <span class="card-title" style="color:var(--amber);">Planetary Ascension</span>
+          </div>
+          <div id="ascension-list" class="ascension-row"></div>
+        </div>
+      </div>
+
+      <!-- Right: Diplomacy Action Table -->
+      <div id="right-panel" class="hud-interactive">
+        <div class="glass-card">
+          <div id="region-tabs" class="region-tabs"></div>
+
+          <div class="region-header">
+            <span id="sel-region-name" class="region-name">Aquaria</span>
+            <span id="sel-region-trust" class="trust-badge trust-wary">50% Wary</span>
+          </div>
+          <div id="sel-region-spec" class="region-specialty">Trade Hub • Boosts maritime dividends</div>
+
+          <div class="budget-row">
+            <span class="budget-label">Round Budget</span>
+            <span id="hud-budget" class="budget-val">100 CR</span>
+          </div>
+
+          <div class="action-grid">
+            <button id="btn-water" class="action-btn btn-water">
+              <div class="action-top">
+                <span class="action-title">💧 Water</span>
+                <span class="action-cost">25 CR</span>
+              </div>
+              <span class="action-sub">+Trust &amp; Trade</span>
+              <div id="pips-water" class="tier-pips"></div>
+            </button>
+
+            <button id="btn-medicine" class="action-btn btn-medicine">
+              <div class="action-top">
+                <span class="action-title">🩺 Medicine</span>
+                <span class="action-cost">30 CR</span>
+              </div>
+              <span class="action-sub">+Health &amp; Output</span>
+              <div id="pips-medicine" class="tier-pips"></div>
+            </button>
+
+            <button id="btn-education" class="action-btn btn-education">
+              <div class="action-top">
+                <span class="action-title">🎓 Education</span>
+                <span class="action-cost">35 CR</span>
+              </div>
+              <span class="action-sub">T2: Auto-Recovery</span>
+              <div id="pips-education" class="tier-pips"></div>
+            </button>
+
+            <button id="btn-hoard" class="action-btn btn-hoard">
+              <div class="action-top">
+                <span class="action-title">🔒 Hoard</span>
+                <span class="action-cost">25 CR</span>
+              </div>
+              <span class="action-sub">+25 Now, -Trust</span>
+            </button>
+          </div>
+
+          <button id="commit-btn">Commit Round ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Toast Stack (First-Round Guide + Round Summary) -->
+  <div id="center-toast-stack"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="modal-overlay">
+    <div class="title-hero">
+      <div class="title-kicker">Egoistic Altruism • Game-Theory Simulator</div>
+      <h1 class="title-main">THE TRUST MULTIPLIER</h1>
+      <p class="title-sub">
+        In a non-zero-sum world, helping neighbors gain Clean Water, Medicine, and Education multiplies global researchers and trade—raising everyone's ceiling.
+      </p>
+    </div>
+    <button id="btn-start" class="primary-cta">PLAY</button>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>How to Play</h2>
+      <p>Lead <strong>Solara</strong> across 12 rounds of iterated diplomacy and prove how non-zero-sum cooperation outperforms hoarding.</p>
+      <ul class="help-list">
+        <li><strong>1. Select a Neighbor:</strong> Tap any region on the geometric globe (or use the region tabs).</li>
+        <li><strong>2. Invest or Hoard:</strong> Spend your round budget on <strong>Clean Water</strong>, <strong>Medicine</strong>, and <strong>Education</strong> to build Reciprocal Trust and explode the <strong>Global Innovation Multiplier</strong>—or <strong>Hoard Locally</strong> for flat immediate gain.</li>
+        <li><strong>3. Watch Out for Siphons &amp; Shocks:</strong> Disgruntled neighbors (&lt;35% Trust) may siphon resources! Reaching <strong>Education Tier 2+</strong> unlocks <strong>Automatic Disaster Recovery</strong>.</li>
+        <li><strong>4. Planetary Ascension:</strong> High global multipliers unlock the <strong>Orbital Telescope</strong>, <strong>Lunar Research Hub</strong>, and <strong>Interstellar Ark</strong>!</li>
+      </ul>
+      <button id="btn-close-help" class="primary-cta" style="width:100%;font-size:16px;min-height:46px;">Got It</button>
+    </div>
+  </div>
+
+  <!-- End-of-Simulation Report Modal -->
+  <div id="gameover-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2 id="go-title">Planetary Ascension Achieved!</h2>
+      <p id="go-subtitle">Your non-zero-sum investments turned neighbors into innovators.</p>
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="s-label">Your Final Prosperity</div>
+          <div id="go-prosperity" class="s-val" style="color:var(--amber);">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Zero-Sum Baseline</div>
+          <div id="go-baseline" class="s-val" style="color:var(--coral);">0</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Peak Global Multiplier</div>
+          <div id="go-multiplier" class="s-val" style="color:var(--cyan);">1.00×</div>
+        </div>
+        <div class="summary-box">
+          <div class="s-label">Global Trust / Recovered</div>
+          <div id="go-trust" class="s-val" style="color:var(--emerald);">0%</div>
+        </div>
+      </div>
+      <p id="go-ascension-summary" style="color:var(--amber);font-weight:700;"></p>
+      <button id="btn-play-again" class="primary-cta" style="width:100%;font-size:17px;min-height:48px;">Play Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fridge Heat Paradox</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #08101c;
+      color: #e6f4ff;
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-root canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic HUD overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-top.visible {
+      opacity: 1;
+    }
+
+    .hud-panel {
+      background: rgba(9, 18, 32, 0.88);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(0, 229, 255, 0.08);
+      backdrop-filter: blur(4px);
+    }
+
+    .case-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .case-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #08101c;
+      background: #00e5ff;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .case-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f0f9ff;
+      letter-spacing: 0.03em;
+    }
+
+    .case-sub {
+      font-size: 12px;
+      color: #93b7d8;
+      margin-top: 1px;
+    }
+
+    .thermo-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .eq-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .val-cool { color: #00e5ff; }
+    .val-work { color: #ffb300; }
+    .val-hot  { color: #ff5722; }
+    .val-op   { color: #7a9bb8; }
+
+    .temp-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding-left: 10px;
+      border-left: 1px solid rgba(147, 183, 216, 0.25);
+    }
+
+    .temp-label {
+      font-size: 11px;
+      color: #8cb2d4;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .temp-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .temp-target {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: #7ee787;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 10px;
+      background: rgba(13, 27, 46, 0.92);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      border-radius: 8px;
+      color: #dff5ff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: #00e5ff;
+      background: rgba(0, 229, 255, 0.18);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Bottom Tool Dock */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-bottom.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .tool-dock {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .tool-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 8px 14px;
+      background: rgba(10, 22, 38, 0.92);
+      border: 1.5px solid rgba(110, 155, 195, 0.4);
+      border-radius: 10px;
+      color: #cfe8ff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tool-btn .count-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+
+    .tool-btn.active {
+      border-color: #00e5ff;
+      background: rgba(0, 229, 255, 0.18);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.35);
+    }
+
+    .tool-btn.active.shield-tool {
+      border-color: #ffb300;
+      background: rgba(255, 179, 0, 0.2);
+      box-shadow: 0 0 14px rgba(255, 179, 0, 0.35);
+    }
+
+    .tool-btn.active.weld-tool {
+      border-color: #38e8ff;
+      background: rgba(56, 232, 255, 0.22);
+      box-shadow: 0 0 14px rgba(56, 232, 255, 0.38);
+    }
+
+    .status-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+    }
+
+    .stab-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 155px;
+    }
+
+    .stab-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #a8cce8;
+      text-transform: uppercase;
+    }
+
+    .stab-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .stab-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00e5ff, #38ef7d);
+      border-radius: 4px;
+      transition: width 0.1s linear;
+    }
+
+    .hint-text {
+      font-size: 13px;
+      color: #b7d7f2;
+      max-width: 340px;
+    }
+
+    /* Fullscreen Overlays (Title / Level Complete / Overheat) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(9, 19, 34, 0.72), rgba(5, 11, 20, 0.9));
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .card-frame {
+      width: min(560px, 94vw);
+      background: rgba(10, 20, 36, 0.95);
+      border: 1.5px solid rgba(0, 229, 255, 0.55);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 32px rgba(0, 229, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-hero {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .title-art {
+      width: 88px;
+      height: 88px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 12px rgba(0, 229, 255, 0.4));
+      flex-shrink: 0;
+    }
+
+    .title-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #00e5ff;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .title-main {
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 700;
+      line-height: 1.1;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .title-desc {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #bfd9f0;
+    }
+
+    .mechanic-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .mech-pill {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(140, 185, 225, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #cfe4f7;
+    }
+
+    .mech-pill strong {
+      display: block;
+      font-size: 13px;
+      color: #00e5ff;
+      margin-bottom: 2px;
+    }
+
+    .mech-pill.hot strong { color: #ff7043; }
+    .mech-pill.amber strong { color: #ffb300; }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      flex: 1;
+      min-height: 48px;
+      padding: 12px 22px;
+      background: linear-gradient(135deg, #00c8ff, #0088cc);
+      border: 1.5px solid #6bf0ff;
+      border-radius: 10px;
+      color: #061220;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 200, 255, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover, .primary-btn:focus-visible {
+      filter: brightness(1.12);
+      outline: none;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      min-height: 48px;
+      padding: 10px 18px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(150, 195, 235, 0.4);
+      border-radius: 10px;
+      color: #e6f4ff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .finding-box {
+      background: rgba(0, 229, 255, 0.08);
+      border-left: 3px solid #00e5ff;
+      border-radius: 6px;
+      padding: 11px 14px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #e3f5ff;
+    }
+
+    .finding-box.warn {
+      background: rgba(255, 87, 34, 0.12);
+      border-left-color: #ff5722;
+    }
+
+    .stat-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      flex: 1;
+      min-width: 110px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(140, 185, 225, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .stat-box .s-lbl {
+      font-size: 11px;
+      color: #8cb2d4;
+      text-transform: uppercase;
+    }
+
+    .stat-box .s-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 860px) {
+      .hud-panel { padding: 5px 9px; }
+      .case-title { font-size: 14px; }
+      .case-sub { display: none; }
+      .eq-chip { font-size: 12px; }
+      .temp-val { font-size: 15px; }
+      .hint-text { display: none; }
+      .mechanic-grid { grid-template-columns: 1fr; }
+      .title-art { width: 64px; height: 64px; }
+      .card-frame { padding: 16px 18px; gap: 10px; }
+      .tool-btn { padding: 6px 10px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <div id="ui-layer">
+    <!-- Top Telemetry HUD -->
+    <div id="hud-top" class="hud-top">
+      <div class="hud-panel case-header">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="hud-case-badge" class="case-badge">CASE 1/4</span>
+            <span id="hud-case-title" class="case-title">The Open Fridge Paradox</span>
+          </div>
+          <div id="hud-case-sub" class="case-sub">Sealed Room — Route heat safely &amp; observe energy conservation</div>
+        </div>
+      </div>
+
+      <div class="hud-panel thermo-bar">
+        <div class="eq-chip" title="Thermodynamic Energy Balance">
+          <span class="val-cool" id="eq-qc">Qc 200J</span>
+          <span class="val-op">+</span>
+          <span class="val-work" id="eq-w">W 100J</span>
+          <span class="val-op">=</span>
+          <span class="val-hot" id="eq-qh">Qh 300J</span>
+        </div>
+        <div class="temp-readout">
+          <span class="temp-label">ROOM</span>
+          <span class="temp-val" id="hud-temp">24.0°C</span>
+          <span class="temp-target" id="hud-target">→ 27.5°C</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="btn-reset" class="icon-btn" title="Restart Level (R)" aria-label="Restart Level">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+        </button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio (M)" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+
+    <!-- Bottom Tool Dock & Stabilization Meter -->
+    <div id="hud-bottom" class="hud-bottom">
+      <div class="tool-dock">
+        <button id="tool-rotate" class="tool-btn active" data-tool="ROTATE">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8" /></svg>
+          <span>VALVE</span>
+          <span class="count-pill">1</span>
+        </button>
+        <button id="tool-shield" class="tool-btn shield-tool" data-tool="SHIELD">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2l8 4v6c0 5-3.5 9.2-8 10-4.5-.8-8-5-8-10V6l8-4z" /></svg>
+          <span>SHIELD</span>
+          <span id="count-shield" class="count-pill">1</span>
+        </button>
+        <button id="tool-weld" class="tool-btn weld-tool" data-tool="WELD">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a1.5 1.5 0 0 0 2.1 2.1l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.2 2.2-2.1-2.1 2.2-2.2z" /></svg>
+          <span>WELD</span>
+          <span id="count-coolant" class="count-pill">0</span>
+        </button>
+      </div>
+
+      <div class="hud-panel status-strip">
+        <div class="stab-wrap">
+          <div class="stab-top">
+            <span id="stab-label">CIRCUIT OPEN</span>
+            <span id="stab-pct">0%</span>
+          </div>
+          <div class="stab-track">
+            <div id="stab-fill" class="stab-fill"></div>
+          </div>
+        </div>
+        <div id="hud-hint" class="hint-text">Tap valves to rotate. Collect cyan Coolant canisters to weld leaks.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="card-frame">
+      <div class="title-hero">
+        <img src="assets/sprites/detective_badge.png" alt="Thermodynamics Detective" class="title-art">
+        <div>
+          <div class="title-kicker">Thermodynamics Detective Casebook</div>
+          <h1 class="title-main">FRIDGE HEAT PARADOX</h1>
+        </div>
+      </div>
+      <p class="title-desc">
+        Why does leaving a refrigerator door open make your room <strong>hotter</strong>?
+        Trace conserved heat-energy arrows across cutaway room walls, deploy thermal shields, and patch pressurized steam leaks across 4 thermal cases.
+      </p>
+      <div class="mechanic-grid">
+        <div class="mech-pill">
+          <strong>1. Route Valves</strong>
+          Tap pipes to guide cool (blue) &amp; hot (red) joule arrows.
+        </div>
+        <div class="mech-pill amber">
+          <strong>2. Deploy Shields</strong>
+          Insulate fragile zones from adjacent hot pipes.
+        </div>
+        <div class="mech-pill hot">
+          <strong>3. Weld Leaks</strong>
+          Grab cyan Coolant to seal steam-venting joints.
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="primary-btn">Start Investigation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result / Case Solved / Overheat Modal -->
+  <div id="result-overlay" class="overlay-screen hidden">
+    <div class="card-frame">
+      <div class="title-hero">
+        <img id="result-img" src="assets/sprites/fridge_unit.png" alt="Thermal Unit" class="title-art">
+        <div>
+          <div id="result-kicker" class="title-kicker">CASE SOLVED</div>
+          <h2 id="result-title" class="title-main">The Open Fridge Paradox</h2>
+        </div>
+      </div>
+      <div id="result-finding" class="finding-box">
+        Energy is conserved! A fridge moves heat from inside to the back coils and adds electrical compressor work (+W), heating a sealed room.
+      </div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="s-lbl">Room Temp</div>
+          <div id="res-temp" class="s-val">27.5°C</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-lbl">Net Balance</div>
+          <div id="res-net" class="s-val">+100 J/s</div>
+        </div>
+        <div class="stat-box">
+          <div class="s-lbl">Score</div>
+          <div id="res-score" class="s-val">1200</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-result-secondary" class="secondary-btn">Replay Case</button>
+        <button id="btn-result-primary" class="primary-btn">Next Case →</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

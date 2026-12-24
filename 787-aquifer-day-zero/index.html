@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Aquifer: Day Zero</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --sand-bg: #EFE4CE;
+      --sand-panel: rgba(246, 238, 222, 0.94);
+      --sand-card: rgba(251, 246, 236, 0.96);
+      --sand-border: #C4AF8A;
+      --ink-dark: #102A3E;
+      --ink-muted: #4A6375;
+      --azure-deep: #0B3C5D;
+      --azure-mid: #1679AB;
+      --azure-bright: #24A9E1;
+      --azure-glow: #5EE1F0;
+      --amber: #D97706;
+      --amber-bg: rgba(217, 119, 6, 0.14);
+      --crimson: #C9302C;
+      --crimson-bg: rgba(201, 48, 44, 0.14);
+      --emerald: #138A63;
+      --emerald-bg: rgba(19, 138, 99, 0.14);
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0D3550;
+      font-family: var(--font-ui);
+      color: var(--ink-dark);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay shell */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .hud-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--sand-panel);
+      border: 1.5px solid var(--azure-deep);
+      border-radius: 8px;
+      padding: 5px 10px;
+      box-shadow: 0 3px 12px rgba(10, 42, 66, 0.24), inset 0 1px 0 rgba(255,255,255,0.7);
+      backdrop-filter: blur(4px);
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      padding: 0 6px;
+      border-right: 1px solid rgba(16, 42, 62, 0.16);
+    }
+    .stat-pill:last-child {
+      border-right: none;
+      padding-right: 2px;
+    }
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      white-space: nowrap;
+    }
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.danger { color: var(--crimson); }
+    .stat-val.good { color: var(--emerald); }
+
+    .weather-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border: 1.5px solid var(--azure-mid);
+      background: rgba(22, 121, 171, 0.14);
+      color: var(--azure-deep);
+      white-space: nowrap;
+    }
+    .weather-badge.dry {
+      border-color: var(--amber);
+      background: rgba(217, 119, 6, 0.18);
+      color: #8A4500;
+    }
+    .weather-badge.heatwave {
+      border-color: var(--crimson);
+      background: rgba(201, 48, 44, 0.2);
+      color: #8E1B18;
+      animation: pulseAlert 1.2s ease-in-out infinite;
+    }
+    .weather-badge.rain {
+      border-color: var(--emerald);
+      background: rgba(19, 138, 99, 0.18);
+      color: #0B5E42;
+    }
+
+    @keyframes pulseAlert {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(201, 48, 44, 0.45); }
+      50% { box-shadow: 0 0 0 6px rgba(201, 48, 44, 0); }
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 12px;
+      min-width: 34px;
+      min-height: 34px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1.5px solid var(--azure-deep);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--ink-dark);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, transform 0.08s;
+    }
+    .icon-btn:hover { background: #DFF3FC; }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.active {
+      background: var(--azure-deep);
+      color: #FFFFFF;
+    }
+
+    /* Alert Toast Banner */
+    .alert-banner {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      padding: 6px 14px;
+      border-radius: 8px;
+      border: 2px solid var(--azure-deep);
+      background: var(--sand-card);
+      color: var(--ink-dark);
+      font-weight: 700;
+      font-size: 12.5px;
+      letter-spacing: 0.03em;
+      box-shadow: 0 6px 20px rgba(10, 42, 66, 0.28);
+      max-width: min(560px, 88vw);
+      text-align: center;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .alert-banner.warn {
+      border-color: var(--amber);
+      background: #FFF6E5;
+      color: #7D3F00;
+    }
+    .alert-banner.danger {
+      border-color: var(--crimson);
+      background: #FFECEB;
+      color: #8F1815;
+    }
+    .alert-banner.good {
+      border-color: var(--emerald);
+      background: #E9FBF3;
+      color: #0B5C41;
+    }
+
+    /* Middle workspace row: left Aquifer Gauge + right Inspector */
+    .mid-row {
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+      padding-top: 8px;
+    }
+
+    /* Animated Aquifer & Reservoir Hydrological Cross-Section Panel */
+    .hydro-panel {
+      width: 210px;
+      background: var(--sand-panel);
+      border: 1.5px solid var(--azure-deep);
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 20px rgba(10, 42, 66, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--azure-deep);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(11, 60, 93, 0.18);
+      padding-bottom: 4px;
+    }
+
+    .aquifer-tank {
+      position: relative;
+      height: 112px;
+      border-radius: 6px;
+      border: 1.5px solid var(--azure-deep);
+      background: linear-gradient(180deg, #E5D4B7 0%, #D2BC96 28%, #B59C76 100%);
+      overflow: hidden;
+    }
+
+    /* Subtle geological strata lines */
+    .aquifer-tank::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        180deg,
+        transparent,
+        transparent 14px,
+        rgba(16, 42, 62, 0.08) 14px,
+        rgba(16, 42, 62, 0.08) 15px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .aquifer-water {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 72%;
+      background: linear-gradient(180deg, #24A9E1 0%, #116B9C 45%, #093554 100%);
+      transition: height 0.45s ease;
+      z-index: 2;
+    }
+
+    .aquifer-water::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: -50%;
+      width: 200%;
+      height: 12px;
+      background: radial-gradient(ellipse at center, rgba(143, 236, 255, 0.9) 0%, rgba(36, 169, 225, 0.4) 65%, transparent 72%);
+      animation: waterWave 3.2s linear infinite;
+    }
+
+    .aquifer-water.critical {
+      background: linear-gradient(180deg, #E05A47 0%, #9E261E 100%);
+    }
+
+    @keyframes waterWave {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(25%); }
+    }
+
+    .tank-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 8px;
+      pointer-events: none;
+    }
+
+    .tank-pct {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: #FFFFFF;
+      text-shadow: 0 1px 4px rgba(6, 28, 44, 0.85);
+    }
+
+    .tank-sub {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #F4FBFF;
+      text-shadow: 0 1px 3px rgba(6, 28, 44, 0.9);
+    }
+
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .flow-box {
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid var(--sand-border);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .flow-box .lbl {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .flow-box .val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .reservoir-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .bar-track {
+      height: 11px;
+      border-radius: 5px;
+      background: rgba(16, 42, 62, 0.14);
+      border: 1px solid rgba(11, 60, 93, 0.4);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #1679AB, #3EC7F0);
+      transition: width 0.35s ease;
+    }
+    .bar-fill.warn { background: linear-gradient(90deg, #D97706, #F59E0B); }
+    .bar-fill.danger { background: linear-gradient(90deg, #B91C1C, #EF4444); }
+
+    .mini-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-dark);
+    }
+
+    /* Bottom-center helper hint */
+    .hint-pill {
+      align-self: flex-end;
+      background: rgba(11, 60, 93, 0.88);
+      color: #EAF7FD;
+      border: 1px solid rgba(94, 225, 240, 0.55);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      box-shadow: 0 4px 14px rgba(6, 26, 42, 0.35);
+      max-width: 440px;
+      text-align: center;
+    }
+
+    /* Right Inspector Drawer */
+    .inspector-card {
+      width: 296px;
+      max-height: calc(100dvh - 88px);
+      overflow-y: auto;
+      background: var(--sand-card);
+      border: 2px solid var(--azure-deep);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: 0 8px 26px rgba(10, 42, 66, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .insp-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1.5px solid rgba(11, 60, 93, 0.16);
+      padding-bottom: 8px;
+    }
+
+    .insp-type {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--azure-mid);
+    }
+
+    .insp-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      line-height: 1.15;
+    }
+
+    .insp-status {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(22, 121, 171, 0.14);
+      color: var(--azure-deep);
+    }
+    .insp-status.warn { background: var(--amber-bg); color: #8A4500; }
+    .insp-status.danger { background: var(--crimson-bg); color: #961B18; }
+    .insp-status.good { background: var(--emerald-bg); color: #0B5E42; }
+
+    .close-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      border: 1.5px solid var(--sand-border);
+      background: #FFF;
+      color: var(--ink-dark);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .close-btn:hover { background: #F0E6D2; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .metric-cell {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--sand-border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .metric-cell .m-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .metric-cell .m-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      margin-top: 1px;
+    }
+
+    .insp-note {
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: var(--ink-dark);
+      background: rgba(22, 121, 171, 0.08);
+      border-left: 3px solid var(--azure-mid);
+      padding: 7px 9px;
+      border-radius: 0 6px 6px 0;
+    }
+    .insp-note.danger {
+      background: rgba(201, 48, 44, 0.09);
+      border-left-color: var(--crimson);
+    }
+
+    .action-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .action-btn {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 7px;
+      border: 1.5px solid var(--azure-deep);
+      background: linear-gradient(180deg, #1A87BF 0%, #0E5A85 100%);
+      color: #FFFFFF;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-align: left;
+      transition: filter 0.12s, transform 0.08s;
+    }
+    .action-btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .action-btn:active:not(:disabled) { transform: scale(0.98); }
+    .action-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .action-btn.secondary {
+      background: linear-gradient(180deg, #FBF6EC 0%, #EADAC0 100%);
+      color: var(--ink-dark);
+      border-color: var(--azure-deep);
+    }
+    .action-btn.amber {
+      background: linear-gradient(180deg, #E38B17 0%, #B86506 100%);
+      border-color: #7A4100;
+    }
+    .action-btn.emerald {
+      background: linear-gradient(180deg, #19A276 0%, #0F6F50 100%);
+      border-color: #094D37;
+    }
+    .action-cost {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.22);
+      white-space: nowrap;
+    }
+    .action-btn.secondary .action-cost {
+      background: rgba(16, 42, 62, 0.12);
+    }
+
+    /* Fullscreen Modal Overlays (Title, Victory, Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: radial-gradient(circle at 50% 45%, rgba(10, 42, 66, 0.52), rgba(7, 26, 42, 0.78));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: var(--sand-card);
+      border: 2.5px solid var(--azure-deep);
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 20px 50px rgba(4, 20, 34, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--azure-mid);
+    }
+
+    .title-h1 {
+      margin: 0;
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 700;
+      line-height: 1.05;
+      color: var(--azure-deep);
+      letter-spacing: 0.02em;
+    }
+
+    .title-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.48;
+      color: var(--ink-dark);
+    }
+
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .pillar-box {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--sand-border);
+      border-radius: 8px;
+      padding: 8px 9px;
+    }
+    .pillar-box strong {
+      display: block;
+      font-size: 12px;
+      color: var(--azure-deep);
+      margin-bottom: 2px;
+    }
+    .pillar-box span {
+      font-size: 11.5px;
+      line-height: 1.3;
+      color: var(--ink-muted);
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .cta-primary {
+      min-height: 46px;
+      padding: 10px 24px;
+      border-radius: 8px;
+      border: 2px solid var(--azure-deep);
+      background: linear-gradient(180deg, #1E94CF 0%, #0E5C89 100%);
+      color: #FFFFFF;
+      font-family: var(--font-ui);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(11, 60, 93, 0.35);
+      transition: transform 0.1s, filter 0.12s;
+    }
+    .cta-primary:hover { filter: brightness(1.08); }
+    .cta-primary:active { transform: scale(0.97); }
+
+    .cta-secondary {
+      min-height: 46px;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1.5px solid var(--azure-deep);
+      background: #FFF9EE;
+      color: var(--azure-deep);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    /* Compact responsive adjustments for editor pane (~820px) & phone landscape (844x390) */
+    @media (max-width: 900px) {
+      .hud-strip { padding: 4px 7px; gap: 5px; }
+      .stat-pill { padding: 0 4px; }
+      .stat-label { font-size: 9px; }
+      .stat-val { font-size: 12px; }
+      .hydro-panel { width: 174px; padding: 8px 9px; gap: 6px; }
+      .aquifer-tank { height: 84px; }
+      .tank-pct { font-size: 17px; }
+      .inspector-card { width: 256px; padding: 10px 11px; }
+      .hint-pill { font-size: 11px; padding: 5px 10px; }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root { padding: 6px 8px; }
+      .aquifer-tank { height: 64px; }
+      .hydro-panel { width: 162px; padding: 6px 8px; gap: 4px; }
+      .flow-box { padding: 2px 5px; }
+      .inspector-card { max-height: calc(100dvh - 58px); width: 250px; padding: 8px 10px; gap: 6px; }
+      .modal-card { padding: 14px 18px; gap: 8px; }
+      .pillar-grid { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .alert-banner { top: 48px; font-size: 12px; padding: 5px 12px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-root">
+    <!-- Top HUD Bar -->
+    <div id="top-bar" class="top-bar hidden">
+      <div class="hud-strip hud-interactive">
+        <div class="stat-pill">
+          <span class="stat-label">Day / Season</span>
+          <span id="hud-day" class="stat-val">Day 1 / 120 · SPR</span>
+        </div>
+        <div id="hud-weather" class="weather-badge">NORMAL</div>
+      </div>
+
+      <div class="hud-strip hud-interactive">
+        <div class="stat-pill">
+          <span class="stat-label">Budget</span>
+          <span id="hud-budget" class="stat-val">$850</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Workforce</span>
+          <span id="hud-workforce" class="stat-val">16 / 16</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Solar Energy</span>
+          <span id="hud-energy" class="stat-val">0 / 60 kW</span>
+        </div>
+      </div>
+
+      <div class="hud-strip hud-interactive ctrl-group">
+        <button id="btn-pause" class="icon-btn" title="Pause / Resume (Space)">||</button>
+        <button id="btn-1x" class="icon-btn active" title="Normal Speed (1)">1x</button>
+        <button id="btn-2x" class="icon-btn" title="Fast Speed (2)">2x</button>
+        <button id="btn-mute" class="icon-btn" title="Mute / Unmute (M)">SFX</button>
+        <button id="btn-restart" class="icon-btn" title="Restart Watershed">RST</button>
+      </div>
+    </div>
+
+    <div id="alert-banner" class="alert-banner hidden"></div>
+
+    <!-- Bottom/Side Hydrological Panel + Hint + Inspector -->
+    <div id="mid-row" class="mid-row hidden">
+      <div class="hydro-panel hud-interactive">
+        <div class="panel-title">
+          <span>AQUIFER LEVEL</span>
+          <span id="hud-net-badge" style="font-family:var(--font-mono);font-size:11px;white-space:nowrap;">+0 ML/d</span>
+        </div>
+        <div class="aquifer-tank">
+          <div id="aquifer-fill" class="aquifer-water" style="height:72%;"></div>
+          <div class="tank-overlay">
+            <span class="tank-sub">WATER TABLE</span>
+            <span id="hud-aquifer-pct" class="tank-pct">72.0%</span>
+          </div>
+        </div>
+        <div class="flow-grid">
+          <div class="flow-box">
+            <div class="lbl">Recharge</div>
+            <div id="hud-recharge" class="val good">+14 ML/d</div>
+          </div>
+          <div class="flow-box">
+            <div class="lbl">Extraction</div>
+            <div id="hud-extract" class="val danger">-18 ML/d</div>
+          </div>
+        </div>
+        <div class="reservoir-row">
+          <div class="mini-row">
+            <span>Surface Reservoir</span>
+            <span id="hud-res-pct" style="font-family:var(--font-mono);">78%</span>
+          </div>
+          <div class="bar-track">
+            <div id="hud-res-bar" class="bar-fill" style="width:78%;"></div>
+          </div>
+        </div>
+        <div class="mini-row" style="font-size:10.5px;color:var(--ink-muted);">
+          <span id="hud-districts-ok">Districts Online: 4/4</span>
+          <span id="hud-leaks-loss">Leaks: 0 ML/d</span>
+        </div>
+      </div>
+
+      <div id="hint-pill" class="hint-pill">
+        Tap any district, farm, desal site, or leaky pipe to inspect &amp; act
+      </div>
+
+      <div id="inspector-card" class="inspector-card hud-interactive hidden">
+        <div class="insp-header">
+          <div>
+            <div id="insp-type" class="insp-type">URBAN DISTRICT</div>
+            <div id="insp-title" class="insp-title">Old Quarter</div>
+            <span id="insp-status" class="insp-status">STABLE</span>
+          </div>
+          <button id="insp-close" class="close-btn" aria-label="Close Inspector">×</button>
+        </div>
+        <div id="insp-metrics" class="metrics-grid"></div>
+        <div id="insp-note" class="insp-note"></div>
+        <div id="insp-actions" class="action-stack"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="modal-card">
+      <div>
+        <div class="title-kicker">Regional Hydrological Simulation</div>
+        <h1 class="title-h1">AQUIFER: DAY ZERO</h1>
+      </div>
+      <p class="title-desc">
+        Earth never loses its water molecules—yet less than <strong>1%</strong> is accessible liquid freshwater.
+        Pumping ancient underground aquifers faster than rain refills them triggers local <strong>Day Zero</strong> crises.
+        Guide this coastal watershed through <strong>120 days</strong> (4 seasons) of heatwaves and dry spells.
+      </p>
+      <div class="pillar-grid">
+        <div class="pillar-box">
+          <strong>Audit Virtual Water</strong>
+          <span>Reveal hidden export crop footprints and shift to water-wise yields.</span>
+        </div>
+        <div class="pillar-box">
+          <strong>Repair &amp; Recycle</strong>
+          <span>Patch cracking mains and build graywater loops before districts run dry.</span>
+        </div>
+        <div class="pillar-box">
+          <strong>Solar Desalination</strong>
+          <span>Tap coastal freshwater within your strict regional solar kW budget.</span>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button id="btn-start" class="cta-primary">Begin Planning</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End / Victory Modal -->
+  <div id="end-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div>
+        <div id="end-kicker" class="title-kicker">Watershed Report</div>
+        <h1 id="end-title" class="title-h1">DAY ZERO AVERTED</h1>
+      </div>
+      <p id="end-desc" class="title-desc"></p>
+      <div id="end-stats" class="summary-stats"></div>
+      <div class="cta-row">
+        <button id="btn-endless" class="cta-secondary hidden">Continue Endless</button>
+        <button id="btn-play-again" class="cta-primary">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

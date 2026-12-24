@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Orbits of Trust</title>
+  <style>
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0e0a16;
+      --bg-plum: #1b1328;
+      --panel-bg: rgba(24, 17, 36, 0.82);
+      --panel-border: rgba(255, 224, 214, 0.16);
+      --text-main: #fdf4ee;
+      --text-muted: #c8b8d4;
+      --coral: #ff8f8f;
+      --amber: #ffca80;
+      --sage: #8fd9a8;
+      --lavender: #b8a4ff;
+      --frost: #84a9d8;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(14px, env(safe-area-inset-left));
+      --safe-right: max(14px, env(safe-area-inset-right));
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 48%, #221633 0%, #140e20 58%, #0c0813 100%);
+      color: var(--text-main);
+      font-family: 'Varela Round', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    /* Full-viewport HUD container */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      z-index: 10;
+      transition: opacity 0.3s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    /* Top bar: keep top-left clear on narrow/phone viewports if host menu exists */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 20px rgba(7, 4, 14, 0.45);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .stat-value {
+      font-family: 'Space Mono', monospace;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--text-main);
+      line-height: 1;
+    }
+
+    .stat-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .energy-pips {
+      display: flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .energy-pip {
+      width: 7px;
+      height: 12px;
+      border-radius: 4px;
+      background: rgba(255, 202, 128, 0.18);
+      border: 1px solid rgba(255, 202, 128, 0.25);
+      transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .energy-pip.active {
+      background: linear-gradient(180deg, #ffe0a8 0%, #ff9f87 100%);
+      border-color: rgba(255, 232, 196, 0.8);
+      box-shadow: 0 0 8px rgba(255, 184, 130, 0.65);
+    }
+
+    .energy-pip.boundary {
+      border-color: rgba(143, 217, 168, 0.7);
+    }
+
+    .hearts-row {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .heart-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--coral);
+      box-shadow: 0 0 8px rgba(255, 143, 143, 0.7);
+      transition: opacity 0.3s ease, transform 0.3s ease, background 0.3s ease;
+    }
+
+    .heart-dot.lost {
+      background: rgba(200, 184, 212, 0.2);
+      box-shadow: none;
+      transform: scale(0.75);
+    }
+
+    .scroll-bar-wrap {
+      width: 74px;
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(184, 164, 255, 0.15);
+      overflow: hidden;
+      border: 1px solid rgba(184, 164, 255, 0.22);
+    }
+
+    .scroll-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #98a8d8 0%, #c88cff 65%, #ff8f8f 100%);
+      transition: width 0.12s linear;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 14px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      color: var(--text-main);
+      font-family: 'Varela Round', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 6px 18px rgba(7, 4, 14, 0.45);
+      transition: transform 0.14s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: rgba(255, 202, 128, 0.55);
+      background: rgba(38, 27, 56, 0.92);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Center-top transient toast (Life Events, Social Bloom, Freeze) */
+    #event-banner {
+      position: fixed;
+      top: var(--safe-top);
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 15;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      max-width: min(420px, calc(100vw - 32px));
+    }
+
+    @media (max-width: 1080px) {
+      #event-banner {
+        top: calc(var(--safe-top) + 56px);
+      }
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .banner-card {
+      background: rgba(28, 19, 44, 0.92);
+      border: 1px solid rgba(255, 202, 128, 0.45);
+      border-radius: 16px;
+      padding: 10px 18px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(8, 5, 16, 0.65);
+      backdrop-filter: blur(12px);
+    }
+
+    .banner-card.bloom {
+      border-color: rgba(255, 180, 140, 0.85);
+      background: rgba(46, 25, 48, 0.94);
+    }
+
+    .banner-card.freeze {
+      border-color: rgba(132, 169, 216, 0.85);
+      background: rgba(20, 29, 48, 0.94);
+    }
+
+    .banner-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--amber);
+      margin-bottom: 2px;
+    }
+
+    .banner-card.bloom .banner-title { color: var(--coral); }
+    .banner-card.freeze .banner-title { color: var(--frost); }
+
+    .banner-desc {
+      font-size: 13px;
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+
+    /* Node inspector pill (floating above bottom dock) */
+    #node-inspector {
+      align-self: center;
+      pointer-events: none;
+      background: rgba(24, 17, 36, 0.86);
+      border: 1px solid rgba(255, 224, 214, 0.18);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 13px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      margin-bottom: 8px;
+      max-width: calc(100vw - 28px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #node-inspector.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .inspector-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Bottom action dock */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dock-row {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .action-btn {
+      min-height: 46px;
+      padding: 7px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--panel-border);
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      color: var(--text-main);
+      font-family: 'Varela Round', sans-serif;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2px;
+      min-width: 112px;
+      box-shadow: 0 6px 18px rgba(7, 4, 14, 0.45);
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .action-btn:hover {
+      border-color: rgba(255, 220, 190, 0.45);
+      background: rgba(38, 27, 56, 0.9);
+    }
+
+    .action-btn:active {
+      transform: scale(0.96);
+    }
+
+    .action-btn.selected {
+      border-color: var(--amber);
+      background: rgba(54, 34, 68, 0.95);
+      box-shadow: 0 0 0 1px rgba(255, 202, 128, 0.35), 0 8px 22px rgba(255, 160, 130, 0.22);
+    }
+
+    .action-btn.disabled {
+      opacity: 0.46;
+    }
+
+    .action-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .action-cost {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      background: rgba(255, 202, 128, 0.14);
+      padding: 1px 6px;
+      border-radius: 99px;
+    }
+
+    .action-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .end-week-btn {
+      min-height: 46px;
+      padding: 8px 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(143, 217, 168, 0.65);
+      background: linear-gradient(135deg, rgba(64, 118, 92, 0.88) 0%, rgba(44, 86, 80, 0.92) 100%);
+      color: #f4fff7;
+      font-family: 'Varela Round', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 6px 20px rgba(24, 58, 44, 0.48);
+      transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .end-week-btn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 0 18px rgba(143, 217, 168, 0.38);
+    }
+
+    .end-week-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Overlays (Title & Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 50%, rgba(22, 14, 34, 0.56) 0%, rgba(12, 8, 20, 0.82) 100%);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .modal-card {
+      width: min(490px, 100%);
+      background: rgba(26, 18, 40, 0.92);
+      border: 1px solid rgba(255, 214, 196, 0.24);
+      border-radius: 24px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(6, 3, 12, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      pointer-events: auto;
+    }
+
+    .eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--lavender);
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-size: clamp(30px, 5vw, 42px);
+      line-height: 1.08;
+      background: linear-gradient(135deg, #fff2e8 0%, #ffca80 50%, #ff8f8f 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    .modal-subtitle {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    .ring-legend {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .legend-chip {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .legend-num {
+      font-family: 'Space Mono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .legend-name {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .rules-list {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      color: #e9dce8;
+      background: rgba(14, 10, 22, 0.45);
+      border-radius: 14px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .rules-list b {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    .primary-cta {
+      width: 100%;
+      min-height: 50px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 214, 170, 0.65);
+      background: linear-gradient(135deg, #ff998a 0%, #ffbe7b 100%);
+      color: #1f1228;
+      font-family: 'Varela Round', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(255, 152, 134, 0.36);
+      transition: transform 0.14s ease, filter 0.18s ease, box-shadow 0.2s ease;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.06);
+      box-shadow: 0 12px 34px rgba(255, 170, 134, 0.5);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .summary-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 12px 8px;
+    }
+
+    .summary-box .stat-value {
+      font-size: 20px;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+
+    .best-line {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      color: var(--sage);
+      margin-bottom: 14px;
+    }
+
+    /* Responsive tuning for narrow editor panes & phones */
+    @media (max-width: 860px) {
+      .stat-pill {
+        padding: 5px 9px;
+        gap: 6px;
+        border-radius: 12px;
+      }
+      .stat-value {
+        font-size: 13px;
+      }
+      .energy-pip {
+        width: 5px;
+        height: 10px;
+      }
+      .action-btn {
+        min-width: 92px;
+        padding: 6px 9px;
+      }
+      .action-meta {
+        display: none;
+      }
+      .modal-card {
+        padding: 20px 18px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .hud-top {
+        padding-left: 42px;
+      }
+      .scroll-bar-wrap {
+        width: 52px;
+      }
+      .energy-pips {
+        display: none;
+      }
+      .ring-legend {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .rules-list {
+        font-size: 12px;
+        padding: 10px 12px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .hud-top {
+        padding-left: 42px;
+      }
+      .energy-pips {
+        display: none;
+      }
+      .overlay {
+        padding: 10px 16px;
+      }
+      .modal-card {
+        width: min(640px, 100%);
+        padding: 12px 18px;
+        border-radius: 18px;
+      }
+      .eyebrow {
+        font-size: 10px;
+        margin-bottom: 3px;
+      }
+      .modal-title {
+        font-size: 24px;
+        margin-bottom: 4px;
+      }
+      .modal-subtitle {
+        font-size: 12px;
+        line-height: 1.3;
+        margin-bottom: 8px;
+      }
+      .ring-legend {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      .legend-chip {
+        padding: 4px 6px;
+        flex-direction: row;
+        justify-content: center;
+        gap: 6px;
+      }
+      .legend-num {
+        font-size: 13px;
+      }
+      .rules-list {
+        font-size: 11.5px;
+        line-height: 1.28;
+        gap: 4px;
+        padding: 8px 12px;
+        margin-bottom: 10px;
+      }
+      .summary-grid {
+        margin: 8px 0 10px;
+      }
+      .summary-box {
+        padding: 7px 6px;
+      }
+      .best-line {
+        margin-bottom: 6px;
+      }
+      .primary-cta {
+        min-height: 44px;
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Orbits of Trust social radar"></canvas>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-cluster">
+        <div class="stat-pill" title="Current week">
+          <div class="stat-col">
+            <span class="stat-label">Week</span>
+            <span class="stat-value" id="hud-week">1</span>
+          </div>
+        </div>
+
+        <div class="stat-pill" title="Weekly Time &amp; Emotional Energy — keep at least 1 to avoid burnout freeze">
+          <div class="stat-col">
+            <span class="stat-label">Energy</span>
+            <span class="stat-value" id="hud-energy">12/12</span>
+          </div>
+          <div class="energy-pips" id="hud-energy-pips"></div>
+        </div>
+
+        <div class="stat-pill" title="Passive scroll drift — check in to stay present">
+          <div class="stat-col">
+            <span class="stat-label">Scroll Drift</span>
+            <div class="scroll-bar-wrap">
+              <div class="scroll-bar-fill" id="hud-scroll-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-cluster">
+        <div class="stat-pill" title="Network Warmth &amp; Trust Score">
+          <div class="stat-col">
+            <span class="stat-label">Trust Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+          </div>
+        </div>
+
+        <div class="stat-pill" title="Connection Resilience">
+          <div class="stat-col">
+            <span class="stat-label">Resilience</span>
+            <div class="hearts-row" id="hud-hearts">
+              <span class="heart-dot"></span>
+              <span class="heart-dot"></span>
+              <span class="heart-dot"></span>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound">
+          <span id="mute-label">Sound On</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="node-inspector">
+        <span class="inspector-dot" id="inspector-dot"></span>
+        <span id="inspector-text">Tap a friend to check in</span>
+      </div>
+      <div class="dock-row" id="action-dock">
+        <button class="action-btn selected" data-action="text" type="button">
+          <div class="action-head">
+            <span>Quick Text</span>
+            <span class="action-cost">1E</span>
+          </div>
+          <span class="action-meta">+15 Trust · Any ring</span>
+        </button>
+        <button class="action-btn" data-action="coffee" type="button">
+          <div class="action-head">
+            <span>Coffee</span>
+            <span class="action-cost">2E</span>
+          </div>
+          <span class="action-meta">+28 Trust · Pulls closer</span>
+        </button>
+        <button class="action-btn" data-action="deep" type="button">
+          <div class="action-head">
+            <span>Deep Talk</span>
+            <span class="action-cost">3E</span>
+          </div>
+          <span class="action-meta">+42 Trust · Sparks Bloom</span>
+        </button>
+        <button class="action-btn" data-action="gather" type="button">
+          <div class="action-head">
+            <span>Gathering</span>
+            <span class="action-cost">4E</span>
+          </div>
+          <span class="action-meta">+18 Trust · Whole ring</span>
+        </button>
+        <button id="btn-end-week" class="end-week-btn" type="button">
+          <span>End Week</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transient Event / Bloom / Freeze Banner -->
+  <div id="event-banner" aria-live="polite">
+    <div class="banner-card" id="banner-card">
+      <div class="banner-title" id="banner-title">Social Bloom</div>
+      <div class="banner-desc" id="banner-desc">Deep inner trust radiates outward.</div>
+    </div>
+  </div>
+
+  <!-- Title / How-to-Play Overlay -->
+  <div id="title-overlay" class="overlay">
+    <div class="modal-card">
+      <div class="eyebrow">Dunbar's Trust-Network Ecology</div>
+      <h1 class="modal-title">Orbits of Trust</h1>
+      <p class="modal-subtitle">
+        Nurture resilient concentric friendship rings with finite weekly energy before passive scrolling and neglect let ties drift apart.
+      </p>
+
+      <div class="ring-legend">
+        <div class="legend-chip">
+          <span class="legend-num" style="color: var(--coral);">5</span>
+          <span class="legend-name">Confidants</span>
+        </div>
+        <div class="legend-chip">
+          <span class="legend-num" style="color: var(--amber);">15</span>
+          <span class="legend-name">Friends</span>
+        </div>
+        <div class="legend-chip">
+          <span class="legend-num" style="color: var(--sage);">50</span>
+          <span class="legend-name">Community</span>
+        </div>
+        <div class="legend-chip">
+          <span class="legend-num" style="color: var(--lavender);">150</span>
+          <span class="legend-name">Outer Edge</span>
+        </div>
+      </div>
+
+      <div class="rules-list" id="how-to-play-list">
+        <div><b>1. Check In:</b> <span id="control-verb">Click</span> any friend (or pick an action below) to spend weekly energy and pull them closer.</div>
+        <div><b>2. Pace Yourself:</b> Keep <b>1+ Energy</b> before ending a week — hitting 0 or letting Scroll Drift fill freezes all rings.</div>
+        <div><b>3. Social Bloom:</b> Bring an inner confidant to <b>96%+ Trust</b> to bloom new outer connections.</div>
+      </div>
+
+      <div class="best-line" id="title-best-score"></div>
+
+      <button id="btn-start" class="primary-cta" type="button">Begin Week 1</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="modal-card">
+      <div class="eyebrow">Loneliness Loop Closed</div>
+      <h2 class="modal-title">Orbits Faded</h2>
+      <p class="modal-subtitle" id="gameover-reason">
+        Too many connections drifted beyond reach, reminding us how small consistent check-ins sustain every circle.
+      </p>
+
+      <div class="summary-grid">
+        <div class="summary-box">
+          <div class="stat-value" id="go-score">0</div>
+          <div class="stat-label">Trust Score</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-value" id="go-weeks">1</div>
+          <div class="stat-label">Weeks</div>
+        </div>
+        <div class="summary-box">
+          <div class="stat-value" id="go-blooms">0</div>
+          <div class="stat-label">Blooms</div>
+        </div>
+      </div>
+
+      <div class="best-line" id="go-best-score"></div>
+
+      <button id="btn-restart" class="primary-cta" type="button">Nurture Again</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
